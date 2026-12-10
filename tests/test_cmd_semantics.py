@@ -23,13 +23,12 @@ import subprocess
 import pytest
 
 WINE = shutil.which("wine")
+# No default path: this box-specific value was previously hard-coded here, in a file
+# that is published. Resolved before pytestmark so the guard can reference it.
+WINEPREFIX = os.environ.get("WINEPREFIX", "")
 pytestmark = pytest.mark.skipif(
     WINE is None or not WINEPREFIX,
     reason="needs wine and a WINEPREFIX in the environment (local-only guard)")
-
-# No default path: this box-specific value was previously hard-coded here, in a
-# file that is published. Skip when it is unset rather than naming a path.
-WINEPREFIX = os.environ.get("WINEPREFIX", "")
 
 
 def _run(cmd_string, tmpdir):
