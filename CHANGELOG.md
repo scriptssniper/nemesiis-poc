@@ -2,6 +2,35 @@
 
 All notable changes to this project.
 
+## [0.0.14] - 2026-12-10
+
+### Fixed
+- **False positive: a host echoing our payload was reported VULNERABLE.** The marker
+  detector searched for `NEMESIIS-RCE:?` anywhere in the response body — but that
+  literal is *part of the injected payload*, and percent-encoding leaves letters and
+  hyphens intact. Any host that reflects the request path (an OWA-style
+  `302 -> errorFE.aspx?aspxerrorpath=<our payload>`, an error page quoting the URL)
+  therefore put the marker text into the body **without executing anything**.
+
+  Found live against an Exchange front-end in a separate assessment: it returned a 302 to
+  OWA's error page with our payload url-encoded into `aspxerrorpath`, and the tool printed
+  `marker=NEMESIIS-RCE` with `result=VULNERABLE` — **with no `whoami` output at all**.
+  That is the documented *negative* behaviour on Exchange front-ends, so the verdict
+  was wrong.
+
+  The detector now requires the token a real hit produces — `NEMESIIS-RCE:<hostname>` —
+  i.e. `NEMESIIS-RCE:[A-Za-z0-9][A-Za-z0-9._-]{2,63}`. A reflection carries only the
+  bare literal followed by `")` or percent-encoded punctuation, so it no longer matches.
+  Applied to the verdict path and to the two reporting sites that display the marker.
+- `tests/test_marker_reflection.py` — pins the discriminator with a reconstructed
+  OWA-style reflective redirect, and inspects `engine.attempt`'s source so the loose
+  regex cannot be reintroduced.
+
+### Why this mattered
+On a fleet sweep this would have **invented RCE findings on hosts that merely echoed a
+string** — the opposite of this tool's stated purpose, and it would have been reported
+to clients as confirmed. The same fix is applied to the internal engagement copy.
+
 ## [0.0.13] - 2026-12-10
 
 ### Added

@@ -1606,7 +1606,7 @@ def attempt(host, port, tls, request, timeout, insecure, verbose, retries=3, bac
         return False, "ERR: " + str(error), b"", b""
     head, body = response_body(response)
     status = head.split(b"\r\n", 1)[0].decode("latin-1") if head else "NO RESPONSE"
-    found = re.search(rb"NEMESIIS-RCE:?", body) is not None
+    found = re.search(rb"NEMESIIS-RCE:[A-Za-z0-9][A-Za-z0-9._-]{2,63}", body) is not None
     return found, status, head, body
 
 
@@ -1618,7 +1618,7 @@ def report(status, head, body, verbose):
     if not (verbose and head):
         print("status=" + status)
     text = body.decode("latin-1", "replace")
-    match = re.search(r"NEMESIIS-RCE:?", text)
+    match = re.search(r"NEMESIIS-RCE:[A-Za-z0-9][A-Za-z0-9._-]{2,63}", text)
     if match:
         print("marker=" + text[match.start():match.end()].rstrip(":"))
         output = (text[:match.start()] + text[match.end():])
@@ -2189,7 +2189,7 @@ def _read_file(args, name, remote):
     if not found:
         return status, None
     text = body_bytes.decode("latin-1", "replace")
-    mm = re.search(r"NEMESIIS-RCE:?", text)
+    mm = re.search(r"NEMESIIS-RCE:[A-Za-z0-9][A-Za-z0-9._-]{2,63}", text)
     output = (text[:mm.start()] + text[mm.end():]) if mm else text
     return status, output.strip("\r\n")
 
