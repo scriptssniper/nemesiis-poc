@@ -19,7 +19,7 @@ from collections import defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from nemesiis import carriers  # noqa: E402
+from nemesiis import carriers
 
 M = 1 << 64
 ARCH_DELTA = 0x47AD36D7147C2906
