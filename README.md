@@ -330,6 +330,30 @@ present, VB-compiled (or language-less) page reachable over HTTP would be an
 additional landing site — and would widen the affected population without needing
 a new vulnerability.
 
+### 6. Flags that are implemented but unproven
+
+Three capabilities exist in the code and are listed in `--help`, but **have never
+demonstrated their effect on a real host**. They are kept because the code paths are
+useful and may work in configurations we could not reach — but treat them as
+experimental, and **do not read a negative result from them as evidence**:
+
+| flag | what it should do | what we actually observed |
+|---|---|---|
+| `--split` / `--split-chars` | spread a long payload across path segments so it survives URI length limits | **`400` at every budget tried.** No marker was ever produced by this path. The failure is a request-shape rejection, not a length limit we could characterise |
+| `pctspace` (encoding) | encode spaces as `%20` variants to slip a segment past normalisation | **never produced a marker on any host.** We could not construct a case where it changed the outcome |
+| arm64 carriers (3 of 61) | scan ARM64 Windows hosts | **never validated** — no arm64 host was available. `--triage` skips arm64 by design (see §2) |
+
+The reason this is called out rather than quietly shipped: a tool that reports
+"not vulnerable" is only as trustworthy as the request it actually managed to send.
+If a flag silently degrades the request into one the server rejects, the resulting
+negative looks identical to a real one. **`--split` and `pctspace` do not carry that
+guarantee today**, so a negative obtained with them should be treated as "not tested"
+rather than "not vulnerable".
+
+If you have a host where either works, that is a useful report — please include the
+exact invocation and the response status, because a working shape would let us
+document the precondition instead of leaving these caveated.
+
 ---
 
 ## Credits

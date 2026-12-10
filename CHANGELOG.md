@@ -2,6 +2,28 @@
 
 All notable changes to this project.
 
+## [0.0.12] - 2026-12-10
+
+### Added
+- **`tests/test_corpus_corroboration.py`** — pins the **51 community carrier names**
+  (AabyssZG's `winsxs.txt`, the largest public collection) and asserts our corpus
+  still holds every one. This turns a claim we make about a published artefact —
+  *"we are a strict superset of every list that has names"* — into a regression
+  guard. Verified with teeth: deleting two entries from `carriers.txt` fails the
+  test. Losing a carrier silently narrows the population the tool can resolve, which
+  converts a real negative into a vacuous one — the exact failure mode the tool
+  exists to avoid.
+
+### Changed
+- **README §6, "Flags that are implemented but unproven"** — `--split` /
+  `--split-chars` and `pctspace` are now documented as experimental rather than
+  presented as working features. `--split` returned `400` at every budget tried and
+  never produced a marker; `pctspace` never changed an outcome on any host. Both are
+  kept because the code paths may work in configurations we could not reach, but a
+  negative obtained with them must be read as **"not tested"**, not "not vulnerable".
+  Grouped with the existing arm64 disclosure, on the same principle: a scanner is only
+  as honest as the request it actually sent.
+
 ## [0.0.11] - 2026-12-10
 
 ### Added
