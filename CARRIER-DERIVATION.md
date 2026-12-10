@@ -91,6 +91,45 @@ hash exactly, and every testable `+400` extrapolation in the corpus does.
 **This is how the corpus can be extended without a host of the matching generation** —
 which is the practical problem. A name you lack may be reachable from one you hold.
 
+## 4. arm64 fits the same structure — but we are not betting the corpus on it
+
+The same additive relationship appears to extend to arm64. Measured over the three
+arm64 names we hold:
+
+```
+x86   − arm64 = 0x47ad3779147c27c2      (identical for all three versions)
+amd64 − arm64 = 0x000000a1fffffebc      (identical for all three versions)
+```
+
+and the two are internally consistent, which is the part that suggests this is real
+rather than coincidence:
+
+```
+0x47ad3779147c27c2 − 0x47ad36d7147c2906 = 0x000000a1fffffebc
+        (x86 − arm64)      (x86 − amd64)          (amd64 − arm64)
+```
+
+So arm64 sits at a fixed offset from both other architectures, and the three offsets
+agree exactly across versions 4.0.15840.3, 4.0.15912.0 and 4.0.15920.100.
+
+**We do not use this to populate the corpus, and that is a deliberate choice.** Three
+samples is not the same evidence base as the 23 verified x86/amd64 pairs. If the
+offset were wrong for some version, the derived name would simply never resolve — and
+`--coverage` would then believe arm64 was covered while the host was never actually
+tested. **A tool that wrongly claims coverage is worse than one that admits none**,
+because the negative it reports looks identical to a real one.
+
+What is used, and safe:
+
+- **four amd64 names** derived from known x86 siblings via the verified delta
+  (`10.0.17134.1`, `4.0.15671.0`, `4.0.15744.551`, `4.0.15788.0`), each marked
+  `[derived]` with its provenance in `carriers.txt`
+- the arm64 relationship documented here, so that whoever obtains a fourth arm64
+  sample can check it against the predicted offset
+
+If you have an arm64 Windows host, one captured carrier name settles it: compare
+against `x86 − 0x47ad3779147c27c2` and tell us whether it matches.
+
 ## What it does not do
 
 - **The base hash is still not derivable.** Additivity gives you *offsets*, not the

@@ -5,9 +5,9 @@ from nemesiis import carriers
 
 
 def test_corpus_size_and_arch_split():
-    assert len(carriers.WINSXS_DIRS) == 61
+    assert len(carriers.WINSXS_DIRS) == 65
     assert len(carriers.by_arch("x86")) == 31
-    assert len(carriers.by_arch("amd64")) == 27
+    assert len(carriers.by_arch("amd64")) == 31
     assert len(carriers.by_arch("arm64")) == 3
 
 
@@ -16,8 +16,8 @@ def test_no_duplicates():
 
 
 def test_families():
-    assert len(carriers.by_family("netfx4")) == 50
-    assert len(carriers.by_family("netfx")) == 11
+    assert len(carriers.by_family("netfx4")) == 53
+    assert len(carriers.by_family("netfx")) == 12
 
 
 def test_every_name_has_provenance():

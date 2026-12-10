@@ -2,6 +2,33 @@
 
 All notable changes to this project.
 
+## [0.0.13] - 2026-12-10
+
+### Added
+- **Four derived amd64 carriers**, filling the arch gaps in the corpus — `10.0.17134.1`,
+  `4.0.15671.0`, `4.0.15744.551`, `4.0.15788.0`. Each is marked `[derived]` with its
+  provenance in `carriers.txt`. Derived from the known x86 sibling via the arch delta
+  verified over 23 pairs (`CARRIER-DERIVATION §3`), which is why they are trustworthy
+  without a host to confirm them. Corpus: **61 → 65** (x86 31 / amd64 **31** / arm64 3).
+- **`CARRIER-DERIVATION §4`** — the arm64 family fits the same additive structure:
+  `x86 − arm64 = 0x47ad3779147c27c2` and `amd64 − arm64 = 0x000000a1fffffebc`, identical
+  across all three arm64 versions held, and internally consistent with the x86/amd64
+  delta. **Documented, deliberately not used to populate the corpus**: three samples is
+  not the evidence base that 23 verified pairs is, and a wrongly-derived arm64 name
+  would make `--coverage` *claim* arm64 coverage while the host was never tested — a
+  false negative that looks exactly like a real result.
+
+### Changed
+- **`test_equivalence.py`: corpus equality → superset.** The gate asserted our carrier
+  list was *identical* to the reference implementation's, which made legitimate corpus
+  growth impossible without editing the reference too. It now asserts the reference
+  corpus is a **subset** of ours. The guarantee that matters is unchanged and still
+  enforced: for any carrier both trees hold, request bytes must be identical. Corpus
+  membership and request construction are separate axes, and conflating them either
+  blocks growth or weakens the byte check.
+- `test_carriers.py` counts updated (65 / amd64 31 / netfx4 53 / netfx 12);
+  `golden_requests.json` extended to **245** cases so the four new names are pinned.
+
 ## [0.0.12] - 2026-12-10
 
 ### Added

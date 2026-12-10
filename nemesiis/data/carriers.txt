@@ -73,3 +73,7 @@ amd64_netfx-aspnet_webadmin_b03f5f7f11d50a3a_6.1.7600.16385_none_6cb4cb2fec54f7c
 x86_netfx-aspnet_webadmin_b03f5f7f11d50a3a_10.0.17134.1_none_9cd11469db8ac0e3 # x86    netfx-aspnet 10.0.17134.1   [unknown]
 x86_netfx-aspnet_webadmin_b03f5f7f11d50a3a_10.0.22621.1_none_7bce3af205088df6 # x86    netfx-aspnet 10.0.22621.1   [unknown]
 amd64_netfx-aspnet_webadmin_b03f5f7f11d50a3a_10.0.22621.1_none_3421041af08c64f0 # amd64  netfx-aspnet 10.0.22621.1   [unknown]
+amd64_netfx-aspnet_webadmin_b03f5f7f11d50a3a_10.0.17134.1_none_5523dd92c70e97dd # amd64 netfx-aspnet   10.0.17134.1    [derived: arch-delta from x86, CARRIER-DERIVATION §3]
+amd64_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.15671.0_none_a3efaa8209a50661 # amd64 netfx4-aspnet  4.0.15671.0     [derived: arch-delta from x86, CARRIER-DERIVATION §3]
+amd64_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.15744.551_none_9c8dc160a9f35a4d # amd64 netfx4-aspnet  4.0.15744.551   [derived: arch-delta from x86, CARRIER-DERIVATION §3]
+amd64_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.15788.0_none_a5dd23fe06c504ac # amd64 netfx4-aspnet  4.0.15788.0     [derived: arch-delta from x86, CARRIER-DERIVATION §3]

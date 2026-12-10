@@ -146,9 +146,26 @@ def test_request_equivalence():
     assert norm(r_r) == norm(r_v)
 
 
-def test_carrier_corpus_identical():
-    assert tuple(engine.WINSXS_DIRS) == tuple(ref.WINSXS_DIRS)
-    assert len(carriers.WINSXS_DIRS) == 61
+def test_carrier_corpus_is_a_superset_of_the_reference():
+    """The reference corpus must be a subset of ours, not equal to it.
+
+    This used to assert exact equality, on the theory that both trees hold the same
+    names. That was true while V2 mirrored the reference, but it makes corpus growth
+    impossible without editing the reference too -- and V2 is the tree that grows
+    (derived arch siblings, community contributions).
+
+    The guarantee that actually matters is unchanged and still enforced elsewhere:
+    for any carrier *both* trees hold, the request bytes must be identical (see
+    ``test_request_equivalence`` and the whole encoding matrix above). Corpus
+    membership is a separate axis from request construction, and conflating them
+    would either block growth or weaken the byte check.
+
+    Names we hold that the reference does not are covered by the frozen digests in
+    ``test_golden.py``, so they are still pinned.
+    """
+    ours, theirs = set(engine.WINSXS_DIRS), set(ref.WINSXS_DIRS)
+    missing = theirs - ours
+    assert not missing, f"reference holds carriers we dropped: {sorted(missing)}"
     assert engine.CARRIER_PRIORITY == ref.CARRIER_PRIORITY
     assert engine.CARRIER_HITS == ref.CARRIER_HITS
     assert engine.CARRIER_WINSXS_DELTA == ref.CARRIER_WINSXS_DELTA
