@@ -30,6 +30,7 @@ unnecessary traffic against a bank.
 | 3 | `--patch-check` against that host | the spawn + read path for a **complex** command — parentheses, `;`, long strings |
 | 4 | `--exec-split 'echo ONE & echo TWO & echo THREE'` | the redirect covering the **whole** chain. Expect all three lines |
 | 5 | `--shell`, one command | the REPL dispatch end to end |
+| 5b | repeat step 2 with `--proxy 127.0.0.1:8080` | the proxy path: `CONNECT` for https, absolute-URI for http. Verified live against Burp on 0.0.10 |
 | 6 | `python -m pytest tests/ -q` | the arithmetic and the corpus, i.e. everything offline |
 
 Step 4 is the one with a history: without the parenthesisation it returns **`THREE` only**,
@@ -53,6 +54,7 @@ good as the file list it is given**, and an untracked file is easy to omit.
 | version | 1: dry-run | 2: marker | 3: patch-check | 4: chain | 5: shell | 6: tests | host |
 |---|---|---|---|---|---|---|---|
 | 0.0.9 | 0 conn ✅ | VULNERABLE ✅ | `4.8.4667.0` UNPATCHED ✅ | ✅ | ✅ | 367/497 ✅ | *an authorised test host* |
+| 0.0.10 | 0 conn ✅ **direct + via proxy** | VULNERABLE ✅ **direct + via Burp** | `4.8.4667.0` UNPATCHED ✅ | `ONE/TWO/THREE` ✅ | ✅ | 367/497 ✅ | *an authorised test host* |
 
 ## If a step fails
 
