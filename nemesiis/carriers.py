@@ -221,15 +221,23 @@ def order_by_arch_stage(names, triage=False, arch="auto", keep=None, all_arch=Fa
 
     amd64 is NEVER removed from the list: mass scanning under-reports precisely
     because published PoCs ship x86-only names, so dropping amd64 would
-    manufacture false negatives on amd64-carrier hosts. arm64 is skipped only in
-    ``triage`` and only when the operator did not ask for it via ``arch="arm64"``
-    or ``all_arch=True``.
+    manufacture false negatives on amd64-carrier hosts.
 
-    RECALL IMPLICATION: a ``triage`` sweep is blind to arm64-only hosts -- its
-    misses carry no arm64 evidence. Pass ``all_arch=True`` (or ``arch="arm64"``)
-    to include the arm64 carriers on request. Stable within each group. An
-    explicit ``arch`` bypasses staging. ``keep`` (the cached winner) survives
-    even a triage arm64 drop -- a known-good carrier is never skipped.
+    **arm64 is opt-in**, in every mode and not only in ``triage``. It is included
+    only when the operator asks for it via ``arch="arm64"`` or ``all_arch=True``.
+
+    Why it is no longer tried by default: arm64 Windows begins with Windows 10/11
+    on ARM, so an ``IIS/8.5`` host (Server 2012 R2) cannot be arm64 at all -- there
+    was never an arm64 SKU. Observed 2026-12-10: a plain ``--check`` against an
+    IIS/8.5 host tried an ``arm64_`` carrier, returned 400, and printed that name
+    in the verdict line, which reads as though arm64 had been selected for a
+    machine that cannot run it. That is a wasted request and a misleading result.
+
+    RECALL IMPLICATION, unchanged and still real: any sweep without ``--all-arch``
+    is blind to arm64-only hosts, and its misses carry no arm64 evidence. Pass
+    ``all_arch=True`` (or ``arch="arm64"``) on request. Stable within each group;
+    an explicit ``arch`` bypasses staging. ``keep`` (the cached winner) survives
+    an arm64 drop -- a known-good carrier is never skipped.
     """
     if arch != "auto" or not names or any(n is None for n in names):
         return list(names)
@@ -237,7 +245,10 @@ def order_by_arch_stage(names, triage=False, arch="auto", keep=None, all_arch=Fa
     amd = [n for n in names if n.startswith("amd64_")]
     arm = [n for n in names if n.startswith("arm64_")]
     rest = [n for n in names if not n.startswith(_ARCH_PREFIXES)]
-    if triage and not all_arch:
+    # arm64 is opt-in in EVERY mode, not just triage: arm64 Windows starts at
+    # Windows 10/11-on-ARM, so an IIS/8.5 (Server 2012 R2) host cannot be arm64 at
+    # all. A known-good cached winner still survives.
+    if not all_arch and arch != "arm64":
         arm = [n for n in arm if n == keep] if keep else []
     return x86 + amd + rest + arm
 

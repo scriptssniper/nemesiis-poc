@@ -2,6 +2,28 @@
 
 All notable changes to this project.
 
+## [0.0.17] - 2026-12-10
+
+### Changed
+- **arm64 carriers are now opt-in in every mode, not only `--triage`.** They are
+  included only with `--all-arch` or an explicit `--arch arm64`.
+
+  Reason, from a live run: a plain `--check` against a host advertising **IIS/8.5**
+  (Server 2012 R2) tried an `arm64_` carrier, got `400`, and printed that name in the
+  verdict line — one wasted request, and a result that reads as though arm64 had been
+  selected for a machine that **cannot be arm64**: ARM64 Windows begins with Windows
+  10/11 on ARM, so no arm64 SKU of 2012 R2 ever existed.
+
+  `x86` and `amd64` are still never dropped — mass scanning under-reports precisely
+  because published PoCs ship x86-only names, so removing amd64 would manufacture
+  false negatives. A cached known-good carrier still survives the arm64 drop.
+
+  **Recall trade-off, unchanged and still stated:** any sweep without `--all-arch` is
+  blind to arm64-only hosts, and its misses carry no arm64 evidence.
+
+- `tests/test_arch_staging.py` pins all five properties (default, triage, on-request,
+  amd64 never dropped, cached winner survives).
+
 ## [0.0.16] - 2026-12-10
 
 ### Added

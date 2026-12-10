@@ -3,4 +3,4 @@
 Reference and detection tooling for the "universal" WinSxS path technique.
 Authorised testing only; see README.
 """
-__version__ = "0.0.16"
+__version__ = "0.0.17"
