@@ -2,6 +2,33 @@
 
 All notable changes to this project.
 
+## [0.0.19] - 2026-12-10
+
+### Added
+- **`--smart`** (fleet): one benign `GET /` per host first. Hosts with no ASP.NET
+  pipeline are skipped with **zero carriers spent**; the rest get their carriers
+  **ordered** by what the banner makes possible (IIS/8.5 -> `6.3.9600` first, then
+  `netfx4-`). Ordered, never filtered: a header cannot be allowed to reduce recall.
+- **`PATH-REJECTED` / `NOT TESTED` verdict.** A `400` is ambiguous — wrong name, or a
+  host that refuses the request *shape*. One benign request of the **same length**
+  settles it by measurement. If the control is also `400`, the shape is refused and
+  the remaining ~59 carriers cannot help; the host is reported **NOT TESTED** rather
+  than "not vulnerable". Verified live: `PATH-REJECTED` after ~2 requests instead of
+  62, while a healthy host still returns `VULNERABLE` with a full
+  `NEMESIIS-RCE:<hostname>` marker.
+
+### Documented limit (new)
+- **The technique cannot be delivered to a host with the stock 260-char URL limit.**
+  Measured: 250-char path -> `404`, 260 -> `400`. Our shortest request is ~597 chars,
+  and the most aggressive minimisation we could build is **418** — still 158 over.
+  The cost is percent-encoding: a ~100-char VB program becomes ~312 chars in the URL
+  (spaces, quotes and the U+2028 separator all expand). `tests/test_path_budget.py`
+  pins this so the claim cannot quietly go stale.
+
+### Known gap
+- The control probe is wired into the **single-target** path only. The fleet worker
+  still spends carriers on 400 hosts; `--max-names` bounds it meanwhile.
+
 ## [0.0.18] - 2026-12-10
 
 ### Added

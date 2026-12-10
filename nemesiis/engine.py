@@ -495,6 +495,7 @@ from .carriers import (  # noqa: F401
     family_of,
     order_by_arch_stage,
     order_by_priority,
+    order_for_banner,
     version_of,
 )
 from .carriers import load as load_carriers
@@ -1832,14 +1833,16 @@ def target_names(args, target=None):
     if args.simple or args.target_rel:
         names = [None]
     elif args.winsxs:
-        return _cap(order_by_arch(list(args.winsxs), args.arch), args)
+        return _cap(order_for_banner(order_by_arch(list(args.winsxs), args.arch),
+                                      getattr(args, "banner_token", None)), args)
     elif args.no_cache:
         names = list(WINSXS_DIRS)
         names = order_by_priority(names)
         names = order_by_arch_stage(names, triage=bool(getattr(args, "triage", False)),
                                     arch=args.arch,
                                     all_arch=bool(getattr(args, "all_arch", False)))
-        return _cap(order_by_arch(names, args.arch), args)
+        return _cap(order_for_banner(order_by_arch(names, args.arch),
+                                      getattr(args, "banner_token", None)), args)
     else:
         names = order_names(target)
         miss_map = miss_map_for(target, getattr(args, "host_header", None))
@@ -1924,6 +1927,8 @@ def run_check(args):
     scope_seen = False
     server_seen = "" # Server banner for the coverage note
     done = False
+    shape_checked = False   # one benign probe settles 400=shape vs 400=name
+    shape_rejected = False
     for name in names:
         # negative cache: a name whose every requested depth is already a
         # recorded hard miss for this (scheme, vhost) is never re-probed.
@@ -1978,8 +1983,26 @@ def run_check(args):
                     break
                 if args.delay:
                     time.sleep(args.delay)
+            # A 400 could be "wrong name" or "this host refuses the shape". One
+            # benign same-length request measures which, instead of spending the
+            # remaining carriers (measured: 186 requests, ~240 s per host).
+            if (not done and not shape_checked and status
+                    and " 400 " in str(status) and str(status).startswith("HTTP/")):
+                shape_checked = True
+                if " 400 " in shape_control(args.target, path, args):
+                    shape_rejected = True
+                    break
             # a depth that ended on a hard 4xx miss is recorded per
             # carrier (soft fails are transient and never cached).
+            # A 400 could be "wrong name" or "this host refuses the shape". One
+            # benign same-length request measures which, rather than spending the
+            # remaining carriers (measured: 186 requests, ~240 s per host).
+            if (not done and not shape_checked and status
+                    and " 400 " in str(status) and str(status).startswith("HTTP/")):
+                shape_checked = True
+                if " 400 " in shape_control(args.target, path, args):
+                    shape_rejected = True
+                    break
             if not done and status is not None and miss_status(status):
                 hard_depths.add(dots)
                 last_status = status
@@ -1998,7 +2021,19 @@ def run_check(args):
                   "depth": None}
 
     in_scope = bool(result["found"] or scope_seen)
-    if result["found"]:
+    if shape_rejected and not result["found"]:
+        # Measured, not guessed: a same-length benign request was refused the same
+        # way, so the SHAPE is the problem -- URL/segment limit or request filtering.
+        # Saying "not vulnerable" here would be a lie; saying "in scope" wastes the
+        # reader's time. This host was not tested.
+        result["status"] = "PATH-REJECTED"
+        verdict = "NOT TESTED"
+        note = ("host refuses the request shape (URL/segment limit or request "
+                "filtering), measured with a same-length benign request -- the host "
+                "was NOT tested")
+        in_scope = False
+        depth = None
+    elif result["found"]:
         verdict = "VULNERABLE"
         note = check_verdict(result["status"], True)[1]
         depth = result.get("depth")
@@ -3062,6 +3097,17 @@ def _fleet_one_ex(host, args):
     if not base:
         return host, "-", "unreachable", "", "NOT:unreachable", "", None, False
     scheme = base.split("://", 1)[0]
+    if getattr(args, "smart", False):
+        import copy as _copy
+        fp = fingerprint(host, args)
+        verdict = (fp or {}).get("verdict", "OTHER")
+        st = str((fp or {}).get("status", "-"))
+        if verdict in ("OTHER", "SKIP-HTTPAPI"):
+            return host, scheme, st, "", "NOT:not-iis", "", None, False
+        if verdict == "OWA":
+            return host, scheme, st, "", "NOT:owa", "", None, False
+        args = _copy.copy(args)
+        args.banner_token = (fp or {}).get("iis_token") or None
     last = "NO RESPONSE"
     scope_seen = False
     depths = dots_values(args)
@@ -3118,6 +3164,31 @@ def _fleet_one_ex(host, args):
     return host, scheme, last, "", result, "", None, scope_seen
 
 
+
+
+def shape_control(base, path, args):
+    """Is a 400 about the NAME or about the SHAPE? One benign request decides.
+
+    Sends a path of the SAME LENGTH made only of inert characters. If that also
+    returns 400, the host is refusing the request *shape* -- a URL/segment limit or
+    request filtering -- and no carrier name can help: measured 186 requests and
+    ~240 s per host spent discovering this the hard way.
+
+    Returns the control's status line, or "" when the probe could not be sent.
+    """
+    if not base or not path:
+        return ""
+    pad = max(8, len(path) - 8)
+    benign = "/" + ("a" * (pad - 5)) + "/x.asp"
+    try:
+        host, port, tls, req = build_request(
+            base, benign, None, getattr(args, "host_header", None))
+        _f, status, _h, _b = attempt(
+            host, port, tls, req, args.timeout, args.insecure, args.verbose,
+            1, 0.0, args.connect_timeout)
+        return status or ""
+    except Exception:
+        return ""
 
 def _fleet_settled(result):
     """True when a fleet row is a real answer and need not be retried.
@@ -3597,6 +3668,11 @@ def main():
                              "~186 requests and ~240s per host on a fleet. Results from a "
                              "capped run are PARTIAL and are labelled as such -- they "
                              "are not evidence of absence.")
+    parser.add_argument("--smart", action="store_true",
+                        help="fleet mode: ONE benign GET per host first. Hosts with no "
+                             "ASP.NET pipeline are skipped, and carriers are ordered so "
+                             "the banner's generation is tried first. No carrier is ever "
+                             "dropped, so recall is unchanged.")
     parser.add_argument("--check", action="store_true",
                         help="marker-only verdict + response attribution + corpus-coverage "
                              "annotation (one line; --json for JSON, the coverage object rides "
@@ -3708,6 +3784,10 @@ def main():
         print("note: corpus overridden from %s (%d carriers)"
               % (args.winsxs_file, len(WINSXS_DIRS)))
 
+    if getattr(args, "smart", False) and not args.fleet:
+        parser.error("--smart applies to --fleet runs only (it fingerprints each host "
+                     "before deciding whether a carrier is worth trying); use "
+                     "--fingerprint for a single host")
     if args.triage and args.exhaustive:
         parser.error("--triage and --exhaustive are alternative depth stages "
                      "(--triage = depth 8 only, --exhaustive = --dots 8,12,16)")

@@ -253,6 +253,49 @@ def order_by_arch_stage(names, triage=False, arch="auto", keep=None, all_arch=Fa
     return x86 + amd + rest + arm
 
 
+
+# IIS banner token -> the OS build its carriers would live under. `10.0` is a
+# prefix because IIS/10.0 spans 2016/2019/2022 and the banner cannot pin which.
+BANNER_BUILD = {
+    "7.0": "6.0.6002",     # Vista / Server 2008
+    "7.5": "6.1.7600",     # Win7 / Server 2008 R2
+    "8.0": "6.2.9200",     # Win8 / Server 2012
+    "8.5": "6.3.9600",     # Win8.1 / Server 2012 R2
+    "10.0": "10.0.",       # Win10+ / Server 2016+  (prefix, cannot pin)
+}
+
+
+def order_for_banner(names, token):
+    """Order carriers so the ones a host's banner makes possible come first.
+
+    This is an ORDERING, never a filter. Recall must not depend on a header: the
+    banner can be stripped, rewritten by a proxy, or simply absent, and a host that
+    advertises nothing is still worth the full corpus. So nothing is dropped — the
+    generation-matching names are just moved to the front, where a `--max-names` cap
+    will spend its budget on them first.
+
+    `netfx4-` carriers are always promoted alongside the match: their version is the
+    installed .NET 4.x build, which the IIS banner says nothing about. The `netfx-`
+    carriers follow the OS build, and those are what the banner does pin.
+    """
+    build = BANNER_BUILD.get(token or "", "")
+    if not build:
+        return list(names)
+    match, netfx4, rest = [], [], []
+    for n in names:
+        parts = n.split("_")
+        if len(parts) < 5:
+            continue
+        family, ver = parts[1], parts[4]
+        if family.startswith("netfx4"):
+            netfx4.append(n)
+        elif family.startswith("netfx-"):
+            (match if ver.startswith(build) else rest).append(n)
+    # everything not already placed (explicit --winsxs lists, odd prefixes)
+    placed = set(match) | set(netfx4) | set(rest)
+    tail = [n for n in names if n not in placed]
+    return match + netfx4 + rest + tail
+
 def order_by_arch(names, arch):
     """Explicit --arch filter: that arch first, the others after (nothing dropped)."""
     want = arch + "_"
