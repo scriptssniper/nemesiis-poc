@@ -2,6 +2,34 @@
 
 All notable changes to this project.
 
+## [0.0.11] - 2026-12-10
+
+### Added
+- **[`CARRIER-DERIVATION.md`](CARRIER-DERIVATION.md)** — three verified structural
+  properties of the WinSxS carrier hash, and the derivation primitive they give.
+  The community's published conclusion is that the hash is not derivable; **that is
+  correct for the base hash and wrong for the deltas**, and the deltas are what you need:
+
+  | property | verification |
+  |---|---|
+  | **additive in the version** — `h(v1) − h(v2)` depends only on the gap | **0 counterexamples** across all arch × family (286/286, 217/217, 15/15, 10/10) |
+  | gap → delta map is **architecture-independent** | 217 shared gaps, **all agreeing** |
+  | arch delta is **family-independent** | `0x47ad36d7147c2906` for both families |
+
+  From one known name: its other-arch sibling, and any version at a gap already observed.
+  Reach scales as *n(n−1)/2*, so the binding constraint on closing the Server 2012 gap is
+  **how many `netfx-` names we hold** (6 → 15 gaps; 20 → 190), not mathematics.
+- `tests/test_derivation.py` — asserts all three properties over the shipped corpus.
+  **A contributed name with a wrong hash breaks additivity and fails the suite**, which is
+  the point: a plausible-looking wrong name is worse than a missing one.
+
+### Notes
+- Cross-family transfer of the gap map is **untested, not refuted**: the two families
+  share zero gaps, and zero overlap between 286 and 15 gaps is expected by chance.
+- An attempt to derive the Server 2012 name in two steps was **invalid** — it applied the
+  `netfx4-` map to `netfx-` versions, which the cross-family result does not license. It
+  is not used and is recorded as a dead end.
+
 ## [0.0.10] - 2026-12-10
 
 ### Added

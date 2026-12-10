@@ -183,8 +183,23 @@ Provenance labels are deliberately generic:
 - `unknown` — origin not recorded; treat as unverified
 
 **To extend:** harvest from a host of the target generation with
-`dir /b C:\Windows\WinSxS\*aspnet_webadmin*` and append the names. That is the only
-reliable route — the folder hash is not derivable from the component identity.
+`dir /b C:\Windows\WinSxS\*aspnet_webadmin*` and append the names.
+
+**But the hash is partly derivable**, which the community's analysis missed — see
+[`CARRIER-DERIVATION.md`](CARRIER-DERIVATION.md). Three verified properties:
+
+- the hash is **additive in the version**: `h(v1) − h(v2)` depends only on the gap, with
+  **zero counterexamples** across every arch × family (286/286, 217/217, 15/15, 10/10)
+- the gap → delta map is **architecture-independent** (217 shared gaps, all agreeing)
+- the arch delta `0x47ad36d7147c2906` is **family-independent**
+
+So one known name yields its other-arch sibling, and any version at a gap you have already
+observed. The **base** hash is still not derivable — that part of the community conclusion
+holds. What matters practically is that reach scales as *n(n−1)/2* for *n* names in a
+family, so **six names give 15 possible steps and twenty give 190**.
+
+Adding a name is also now checked: `tests/test_derivation.py` fails if a contributed hash
+breaks additivity, which is how a wrong-but-plausible name gets caught.
 
 ## Coverage, and why a negative can be vacuous
 
