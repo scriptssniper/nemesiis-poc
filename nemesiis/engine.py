@@ -1458,7 +1458,7 @@ def _sidestep_frame(nonce, statements):
 PROXY = None          # (host, port) when --proxy is given; None = direct
 
 # Sent as the User-Agent on every request. Previously the literal string
-# "nemesiis-cve-2026-142748-poc", which named the tool in every client's IIS log --
+# "a tool-identifying string", which named the tool in every client's IIS log --
 # trivially greppable, and identical to the published default, so any user of this
 # tool produced indistinguishable traffic. Override with --user-agent.
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"

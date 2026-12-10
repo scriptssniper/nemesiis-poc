@@ -99,7 +99,7 @@ Useful flags: `--triage` / `--exhaustive` (staged vs full carrier×depth),
 `--delay`, `--dry-run`, `--json`, `--stats`.
 
 The default `User-Agent` is a **generic browser string**, not the tool's name.
-Earlier versions sent `nemesiis-cve-2026-142748-poc`, which named the tool in every
+Earlier versions sent a tool-identifying string, which named the tool in every
 target's logs; override with `--user-agent` if you want something else.
 
 **`--dry-run` opens no socket on any code path** — use it to see exactly what would
@@ -353,12 +353,34 @@ in the table above. Improving coverage *there* improves coverage of hosts that c
 be patched — which is worth knowing before treating a wider corpus as purely
 defensive.
 
+## Detection
+
+A detection pack lives in [`detection/`](detection/) and covers **both** CVEs on this
+surface: NemesIIS (the compilation-pipeline injection) and
+[**IIS2Bleed**](detection/CVE-2026-145705-iis2bleed.md) — an `http.sys` over-read whose
+RCE chain needs an **explicit** `machineKey`, which is the opposite precondition from
+NemesIIS. One page each, plus Sigma, log signatures and false-positive fixtures.
+
+Two findings worth knowing before deploying any of it:
+
+- **The published carrier pattern misses 11 of our 61 carriers**, and every miss is in
+  the `netfx-` (ASP.NET 2.0/3.5) family — the highest-risk lineage. One character
+  (`netfx4?` rather than `netfx4-`) fixes it. Measured, not asserted.
+- **The audit-based 4663 rule needs a SACL**, or it never fires and fails *silently* —
+  worse than no rule, because it manufactures confidence. The log signatures need
+  nothing and work retroactively; start there.
+
 ## Testing
 
 ```bash
 python -m pytest tests/ -q          # 340 tests, no external dependencies
 nemesiis --selftest                 # the same guarantee, at runtime
 ```
+
+**Releasing?** Run [`RELEASE-CHECKLIST.md`](RELEASE-CHECKLIST.md) first. It exists because
+a regression in v0.0.5 broke `--patch-check` completely and **every unit test passed
+through it** — the fault was in how `cmd` parsed the delivered command, which no offline
+test can see. The checklist is that missing layer.
 
 The suite covers three things: the request digests (below), corpus integrity, and —
 new — **detection content against benign fixtures**, so a detection rule cannot be

@@ -23,9 +23,13 @@ import subprocess
 import pytest
 
 WINE = shutil.which("wine")
-pytestmark = pytest.mark.skipif(WINE is None, reason="wine not available (local-only guard)")
+pytestmark = pytest.mark.skipif(
+    WINE is None or not WINEPREFIX,
+    reason="needs wine and a WINEPREFIX in the environment (local-only guard)")
 
-WINEPREFIX = os.environ.get("WINEPREFIX", "/home/killb/.tmp/opencode/wineprefix")
+# No default path: this box-specific value was previously hard-coded here, in a
+# file that is published. Skip when it is unset rather than naming a path.
+WINEPREFIX = os.environ.get("WINEPREFIX", "")
 
 
 def _run(cmd_string, tmpdir):

@@ -2,6 +2,25 @@
 
 All notable changes to this project.
 
+## [0.0.10] - 2026-12-10
+
+### Added
+- **[`detection/CVE-2026-145705-iis2bleed.md`](detection/CVE-2026-145705-iis2bleed.md)** —
+  the second CVE on this surface. An `http.sys` over-read (7.5) chained to RCE (9.8) via a
+  leaked `machineKey` -> forged `ViewState` -> `BinaryFormatter` deserialization. The
+  decisive detail: the chain needs an **explicit** `<machineKey>` in `web.config`, which is
+  the *opposite* precondition from NemesIIS. `AutoGenerate` hosts are NemesIIS-vulnerable
+  and IIS2Bleed-chain-inapplicable — the auto-generated key that makes one work is what
+  makes the other not apply. Also notes that a *failed* attempt can bugcheck the host
+  (`0x3B`), and that it is invisible to a network IDS because HTTP/2 to `http.sys` is
+  encrypted.
+- **[`RELEASE-CHECKLIST.md`](RELEASE-CHECKLIST.md)** — the delivery-layer smoke test.
+  Written because v0.0.5 **broke `--patch-check` completely and every unit test passed**:
+  `cmd` parsed the command's own parentheses as its own grouping, and nothing offline
+  exercised how the delivered command is parsed. Six steps, with the note that steps 3 and
+  4 cover *opposite* failure modes of the same wrapper — which is why one test cannot
+  cover both.
+
 ## [0.0.9] - 2026-12-10
 
 ### Fixed
@@ -53,7 +72,7 @@ All notable changes to this project.
 
 ### Security / opsec
 - **The default `User-Agent` no longer names the tool.** It was the literal
-  `nemesiis-cve-2026-142748-poc` — sent on every request, logged by default in every
+  a tool-identifying string — sent on every request, logged by default in every
   target's IIS, trivially greppable, and identical to the published default, so
   anyone using this tool produced indistinguishable traffic. It is now a generic
   browser string, overridable with `--user-agent`. **Existing logs still contain the
