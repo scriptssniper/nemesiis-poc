@@ -1,0 +1,53 @@
+title: NemesIIS (CVE-2026-142748) - WinSxS carrier read followed by ASP.NET code generation
+id: c8733338-0f37-4e3a-ab2f-e8b3908b4068
+status: experimental
+description: |
+  Detects the read->codegen correlation for CVE-2026-142748. The exploit forces the
+  ASP.NET compiler to compile an in-box VB page out of the WinSxS component store;
+  the observable sequence is the compiler READING the carrier component and then
+  WRITING generated code under "Temporary ASP.NET Files". Neither event alone is
+  suspicious. Together within a few seconds, on a component nothing legitimately
+  requests over HTTP, they are.
+references:
+  - https://www.slcyber.io/research/nemesiis-writeup
+  - https://www.vulncheck.com/blog/cve-2026-142748-nemesiis
+  - https://github.com/Huntress-Labs/... (4663 correlation approach; see CORRECTIONS.md)
+author: scriptssniper
+date: 2026/12/10
+tags:
+  - attack.execution
+  - attack.t1203
+  - cve.2026-142748
+logsource:
+  product: windows
+  service: security
+  definition: |
+    Requires object access auditing. Without a SACL on the WinSxS carrier path and
+    the Temporary ASP.NET Files directory, event 4663 is never generated and this
+    rule cannot fire. See detection/README.md.
+detection:
+  # A read of the carrier component. The '?' is load-bearing: the bare 'netfx4-'
+  # pattern misses the entire netfx- (ASP.NET 2.0/3.5) family, which is the
+  # higher-risk lineage. See regex/carriers.txt for the measured numbers.
+  selection_carrier_read:
+    EventID: 4663
+    ObjectType: 'File'
+    ObjectName|re: 'netfx4?-aspnet_webadmin_b03f5f7f11d50a3a_[0-9][0-9.]*_none_[0-9a-f]{16}'
+    AccessList|contains: '%%4416'      # ReadData / ListDirectory
+  # The compiler emitting generated code for that page.
+  selection_codegen_write:
+    EventID: 4663
+    ObjectType: 'File'
+    ObjectName|contains: 'Temporary ASP.NET Files'
+    AccessList|contains: '%%4417'      # WriteData / AddFile
+  timeframe: 10s
+  condition: selection_carrier_read and selection_codegen_write
+fields:
+  - ObjectName
+  - ProcessName
+  - SubjectUserName
+falsepositives:
+  - "An administrator or backup agent reading the WinSxS store while an unrelated
+     application compiles. Tune on ProcessName -- the exploit is driven by
+     w3wp.exe and the compiler it spawns (csc.exe / vbc.exe)."
+level: high

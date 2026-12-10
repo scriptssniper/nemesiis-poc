@@ -1,0 +1,49 @@
+# Carrier path patterns for CVE-2026-142748 detection
+#
+# The landing component lives under WinSxS and is named after its assembly
+# identity, so the pattern has to cover both corpus families and every
+# architecture. Getting this wrong is not cosmetic -- see the measured numbers.
+#
+# ---------------------------------------------------------------------------
+# The family trap
+# ---------------------------------------------------------------------------
+# Two families exist and they look almost identical:
+#
+#   netfx4-aspnet_webadmin_...    ASP.NET 4.x, installable anywhere
+#   netfx-aspnet_webadmin_...     ASP.NET 2.0/3.5, IN-BOX (ships with the OS)
+#
+# The published 4663 rules use `netfx4-` -- WITHOUT the `?`. Measured against the
+# 61 carriers this tool ships:
+#
+#   netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4\.0\.\d+\.\d+_none_[0-9a-f]{16}
+#       -> matches 50/61, MISSES 11
+#       -> every miss is in the `netfx-` (2.0/3.5) family
+#
+#   netfx4?-aspnet_webadmin_b03f5f7f11d50a3a_[0-9.]+_none_[0-9a-f]{16}
+#       -> matches 61/61
+#
+# The 11 missed carriers are the most important ones to detect: .NET 2.0/3.5 has
+# no legacy-path-handling switch, so the behaviour this exploit needs is always on
+# there. A rule with the bare `netfx4-` is blind to the highest-risk case.
+
+# ---------------------------------------------------------------------------
+# RECOMMENDED (all architectures, both families, version-agnostic)
+# ---------------------------------------------------------------------------
+(?:x86|amd64|arm64)_netfx4?-aspnet_webadmin_b03f5f7f11d50a3a_[0-9][0-9.]*_none_[0-9a-f]{16}
+
+# Narrower, if you want to match the two families separately (and alert differently
+# on the in-box one, which is the higher-risk lineage):
+(?:x86|amd64|arm64)_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_[0-9][0-9.]*_none_[0-9a-f]{16}
+(?:x86|amd64|arm64)_netfx-aspnet_webadmin_b03f5f7f11d50a3a_[0-9][0-9.]*_none_[0-9a-f]{16}
+
+# The architecture prefix is optional in practice -- a path-only match on the
+# component name is usually enough and less brittle across Windows versions:
+netfx4?-aspnet_webadmin_b03f5f7f11d50a3a_[0-9][0-9.]*_none_[0-9a-f]{16}
+
+# ---------------------------------------------------------------------------
+# What it matches (examples from the shipped corpus)
+# ---------------------------------------------------------------------------
+# x86_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.9664.16426_none_1d363a66af05244f
+# x86_netfx-aspnet_webadmin_b03f5f7f11d50a3a_6.3.9600.16384_none_fae7ec4908907629
+# amd64_netfx-aspnet_webadmin_b03f5f7f11d50a3a_10.0.14393.0_none_4f2e7db4d0385808
+# arm64_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.15840.3_none_a7bb9ee803f27e02

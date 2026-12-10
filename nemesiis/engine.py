@@ -489,8 +489,11 @@ from .carriers import (  # noqa: F401
     CARRIER_WINSXS_DELTA,
     PROVENANCE,
     WINSXS_DIRS,
+    arch_of,
+    family_of,
     order_by_arch_stage,
     order_by_priority,
+    version_of,
 )
 
 # --------------------------------------------------------------------------- #
@@ -691,6 +694,7 @@ PROFILES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "profil
 # Command that lists the webadmin directories actually present on the host, so
 # we can stop guessing names once a host is confirmed.
 HARVEST_CMD = "cmd /c dir /b C:\\Windows\\WinSxS\\*aspnet_webadmin*"
+HARVEST_CMD_DIR = "C:\\Windows\\WinSxS\\*aspnet_webadmin*"   # used by --contrib-carriers
 HARVEST_RE = re.compile(
     rb"(?:amd64|x86)_netfx4?-aspnet_webadmin_b03f5f7f11d50a3a_[0-9][A-Za-z0-9_.]*")
 
@@ -2710,6 +2714,81 @@ def run_harvest_impact(args):
 # --------------------------------------------------------------------------- #
 # --fleet : paced, resumable batch marker check #
 # --------------------------------------------------------------------------- #
+CONTRIB_RE = re.compile(
+    r"\b((?:x86|amd64|arm64)_netfx4?-aspnet_webadmin_b03f5f7f11d50a3a_"
+    r"[0-9][0-9.]*_none_[0-9a-f]{16})\b")
+
+
+def contrib_parse(text, known=None):
+    """Pull carrier names out of raw `dir /b` output.
+
+    Pure, so it can be tested without a target. Separated from the network path
+    precisely because the parsing is where this would silently go wrong -- a
+    malformed extraction would emit names that do not exist, and every one would
+    look plausible.
+
+    Returns (found, new) -- both sorted and de-duplicated. `known` defaults to the
+    shipped corpus; pass a set to override.
+    """
+    found = sorted({m for m in CONTRIB_RE.findall(text or "")})
+    have = set(WINSXS_DIRS if known is None else known)
+    return found, [n for n in found if n not in have]
+
+
+def run_contrib_carriers(args):
+    """Enumerate the carrier components present on a host you can read, and print a
+    ready-to-paste carriers.txt fragment.
+
+    Why this exists: the corpus is only as good as its carrier list, and the list can
+    only grow from real machines -- the WinSxS folder hash is not derivable from the
+    component identity. Asking people to run a command and hand-format the output
+    means the list never grows. This runs the enumeration through the tool's own
+    read machinery on a host the operator already has access to, and emits the exact
+    format the data file wants, with provenance filled in.
+
+    Read-only: one `dir /b` of the WinSxS store plus the harness's own temp files.
+    It does not exploit anything -- it reuses an existing access path.
+
+    Authorisation: this will not give you access you do not already have, but it
+    talks to a host. Only point it at systems you are authorised to test.
+    """
+    cmd = "dir /b " + HARVEST_CMD_DIR
+    print("CONTRIB target=%s cmd=%s" % (args.target, cmd))
+    name, out, err = _harvest_exec(args, cmd)
+    if out is None and err is None:
+        print("CONTRIB-VERDICT target=%s found=0 new=0 note=no readable output -- "
+              "needs an existing code-execution or read path on the target"
+              % args.target)
+        return 2
+
+    found, new = contrib_parse((out or "") + "\n" + (err or ""))
+    have = set(WINSXS_DIRS)
+    print("CONTRIB-VERDICT target=%s found=%d new=%d via=%s"
+          % (args.target, len(found), len(new), name))
+    if not found:
+        print("note: no aspnet_webadmin components matched; the store may be on "
+              "another drive or the pattern found nothing")
+        return 1
+
+    print("")
+    print("# --- paste into nemesiis/data/carriers.txt (then re-run `--coverage`) ---")
+    for n in found:
+        arch = arch_of(n) or "?"
+        fam = family_of(n) or "?"
+        ver = version_of(n) or "?"
+        marker = "" if n in have else "   # NEW"
+        print("%-70s # %-6s %-8s %-14s [host-harvested]%s"
+              % (n, arch, fam, ver, marker))
+    if new:
+        print("")
+        print("# %d name(s) above are not in this tool's corpus. Adding them widens "
+              "coverage for hosts of this generation -- please send a PR." % len(new))
+    elif found:
+        print("")
+        print("# every name above is already in the corpus -- this host adds nothing new")
+    return 0
+
+
 def _resolve_base(host, connect_timeout):
     if "://" in host:
         return host
@@ -3049,6 +3128,10 @@ def main():
                              "class + ONE redacted context line; passwords redacted); "
                              "all = both. --json for a machine-readable form; exit 1 "
                              "when any finding rows")
+    parser.add_argument("--contrib-carriers", action="store_true",
+                        help="enumerate the aspnet_webadmin carrier components present on "
+                             "a host you can already read, and print a ready-to-paste "
+                             "carriers.txt fragment (read-only; helps grow the corpus)")
     parser.add_argument("--harvest-out", default=HARVEST_OUT_DEFAULT,
                         help="--harvest keys/secrets/all: temp-file prefix (default "
                              "C:\\Windows\\Temp\\nrs_hv_ -> nrs_hv_o.txt / nrs_hv_e.txt, "
@@ -3292,6 +3375,13 @@ def main():
                 or args.exec_cmd or args.exec_split_cmd):
             parser.error("--patch-check is a standalone mode")
         sys.exit(run_patch_check(args))
+    if args.contrib_carriers:
+        if (args.cmd or args.check or args.read or args.native or args.download or args.simple
+                or args.exec_cmd or args.exec_split_cmd or args.patch_check or args.disclose
+                or args.sidestep or args.harvest in ("keys", "secrets", "all")):
+            parser.error("--contrib-carriers is a standalone mode "
+                         "(only --winsxs/--harvest-names/--harvest-out/--delay apply)")
+        sys.exit(run_contrib_carriers(args))
     if args.harvest in ("keys", "secrets", "all"):
         if (args.cmd or args.check or args.read or args.native or args.download or args.simple
                 or args.exec_cmd or args.exec_split_cmd or args.patch_check or args.disclose

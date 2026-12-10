@@ -10,6 +10,14 @@ All notable changes to this project.
   exploit requests.
 
 ### Added
+- `--contrib-carriers`: enumerate carrier components on a host you already have read
+  access to, and print a ready-to-paste `carriers.txt` fragment. Turns the corpus-gap
+  contribution from a manual chore into one command.
+- `detection/` pack: Sigma rule, IIS log signatures, carrier regex. Includes two
+  empirical corrections to the published detection content (the carrier pattern misses
+  the whole `netfx-` family; the audit rule needs a SACL or it fails silently).
+- Golden-file request digests (241 cases, all 61 carriers), so the published package
+  verifies itself without an external reference implementation.
 - Package split into `carriers` (corpus + ordering), `engine` (request/payload),
   `cli`.
 - Carrier corpus moved to `data/carriers.txt` as data, with per-name provenance.

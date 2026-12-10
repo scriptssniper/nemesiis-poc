@@ -194,6 +194,18 @@ work. **Never report such a result as "not vulnerable".**
 
 ## Detection
 
+A detection pack lives in [`detection/`](detection/) — Sigma rule, IIS log
+signatures, and the carrier pattern. Two findings worth knowing before you deploy it:
+
+- **The published carrier pattern misses 11 of our 61 carriers**, and every miss is in
+  the `netfx-` (ASP.NET 2.0/3.5) family — the highest-risk lineage. One character
+  (`netfx4?` rather than `netfx4-`) fixes it. Measured, not asserted.
+- **The audit-based rule needs a SACL**, or it never fires and fails *silently* —
+  which is worse than no rule, because it manufactures confidence. The log signatures
+  need nothing and work retroactively; start there.
+
+Brief form:
+
 - A single URL segment containing `/(X(` or `/(S(` (cookieless token), `...`, and
   Unicode `U+201C`/`U+201D`/`U+2028` — the combination is the signature.
 - A request whose **path** contains a `?` (path/query confusion).
@@ -232,11 +244,16 @@ exploitable one — `.NET 2.0/3.5` has no legacy-path-handling switch, so the
 behaviour this tool relies on is *always* on there — and it is the one our corpus
 cannot reach. On such a host a negative result is **vacuous**, not reassuring.
 
-**If you have any Server 2012 machine, this one command closes it:**
+**If you have any Server 2012 machine, this closes it in one command:**
 
-```cmd
-dir /b C:\Windows\WinSxS\*aspnet_webadmin*
+```bash
+nemesiis --target https://your-2012-host --contrib-carriers
 ```
+
+That enumerates the carrier components through the tool's own read path and prints a
+ready-to-paste `carriers.txt` fragment with provenance filled in, marking which names
+are new. It reuses access you already have; it does not grant any. (Raw equivalent, if
+you would rather not run the tool: `dir /b C:\Windows\WinSxS\*aspnet_webadmin*`.)
 
 We need one (or more) `x86_netfx-aspnet_webadmin_b03f5f7f11d50a3a_6.2.9200.*_none_<hash>`
 name. **The amd64 sibling is derivable from it** — the architecture delta is
@@ -298,6 +315,19 @@ The vulnerability and its analysis are not our work:
 
 This project's own contributions are the extended carrier corpus (with provenance),
 the encoding matrix, and the coverage/gap reporting.
+
+## Testing
+
+```bash
+python -m pytest tests/ -q          # 254 tests, no external dependencies
+```
+
+`tests/fixtures/golden_requests.json` pins the exact request bytes across every
+carrier, every encoding combination and every payload variant. An unexplained diff in
+that file means the exploit changed — which would invalidate any result recorded
+against an earlier build. There is a second, stronger suite (`test_equivalence.py`)
+that compares against an independent implementation when one is supplied via
+`NEMESIIS_REFERENCE`; it skips otherwise, which is why the golden file exists.
 
 ## Notes
 
