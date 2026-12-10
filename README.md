@@ -87,6 +87,11 @@ nemesiis --target https://example.invalid --check \
 nemesiis --coverage
 ```
 
+Interception and opsec: `--proxy HOST:PORT` routes through an HTTP proxy — `CONNECT`
+for https, absolute-URI for http — so you can watch traffic in Burp/ZAP or keep it off
+your own egress. `--winsxs-file PATH` reads carrier names from a file instead of the
+bundled corpus, which is the loop `--contrib-carriers` feeds into.
+
 Useful flags: `--triage` / `--exhaustive` (staged vs full carrier×depth),
 `--arch x86|amd64|arm64|auto`, `--all-arch`, `--dots`, `--pad` / `--pad-auto`
 / `--webroot-len` / `--webroot-preset`, `--split`, `--base-path`,
@@ -94,7 +99,12 @@ Useful flags: `--triage` / `--exhaustive` (staged vs full carrier×depth),
 `--delay`, `--dry-run`, `--json`, `--stats`.
 
 **`--dry-run` opens no socket on any code path** — use it to see exactly what would
-be sent before sending it.
+be sent before sending it. It is enforced at a single send chokepoint precisely
+because per-mode checks get forgotten, and it names the proxy when one is configured.
+
+**`--selftest` verifies the installation** without contacting anything: the data file
+parses and 241 frozen request digests still match. Useful after `pip install`, and it
+catches a corpus edited in a way that changed the exploit bytes.
 
 > ⚠️ Post-exploitation flags (`--harvest`) read configuration and secret-class
 > strings from a host you have already exploited. They are included for
@@ -319,8 +329,13 @@ the encoding matrix, and the coverage/gap reporting.
 ## Testing
 
 ```bash
-python -m pytest tests/ -q          # 254 tests, no external dependencies
+python -m pytest tests/ -q          # 340 tests, no external dependencies
+nemesiis --selftest                 # the same guarantee, at runtime
 ```
+
+The suite covers three things: the request digests (below), corpus integrity, and —
+new — **detection content against benign fixtures**, so a detection rule cannot be
+widened into false positives without a test failing.
 
 `tests/fixtures/golden_requests.json` pins the exact request bytes across every
 carrier, every encoding combination and every payload variant. An unexplained diff in

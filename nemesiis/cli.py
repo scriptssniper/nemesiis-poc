@@ -20,8 +20,7 @@ def run(argv=None):
     try:
         return main()
     except DryRunBlocked as blocked:
-        print("DRY-RUN: connection to %s:%s suppressed -- no socket was opened"
-              % (blocked.host, blocked.port))
+        print("DRY-RUN: %s -- no socket was opened" % blocked)
         print("DRY-RUN: would have sent %d bytes" % len(blocked.request))
         print("DRY-RUN: nothing was transmitted; re-run without --dry-run to send")
         return 0

@@ -1,0 +1,18 @@
+{
+  "note": "Machine-readable detection patterns. Prose lives in the sibling docs; these are the exact strings a test asserts on, so the docs cannot drift from what is actually matched. 'both_forms' is deliberate: a rule covering only the percent-encoded breakout misses the IIS %u form, and vice versa.",
+  "url_breakout_encodings": [
+    "%E2%80%9C", "%E2%80%9D", "%E2%80%A8",
+    "%u201c", "%u201d", "%u2028",
+    "E2 80 9C", "E2 80 9D", "E2 80 A8"
+  ],
+  "url_traversal": ["/.../", "..?\\", "\\..\\", ".../", "/..../"],
+  "url_cookieless": ["/(X(", "/(S("],
+  "carrier_component": "aspnet_webadmin",
+  "carrier_path_regex": "netfx4?-aspnet_webadmin_b03f5f7f11d50a3a_[0-9][0-9.]*_none_[0-9a-f]{16}",
+  "correlation": {
+    "read": "carrier_path_regex",
+    "write": "Temporary ASP.NET Files",
+    "window_seconds": 10,
+    "prerequisite": "object-access auditing (SACL) or event 4663 is never generated"
+  }
+}

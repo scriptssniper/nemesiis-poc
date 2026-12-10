@@ -58,6 +58,22 @@ def _parse(path=DATA_FILE):
 
 WINSXS_DIRS, PROVENANCE, _META = _parse()
 
+
+def load(path):
+    """Load a carrier file supplied by the operator (``--winsxs-file``).
+
+    Same format as ``data/carriers.txt``: one name per line, optional
+    ``# arch family version [provenance]`` annotation. Returns
+    ``(names, provenance, meta)``. Raises OSError on an unreadable path and
+    ValueError if the file yields no names at all -- an empty corpus would
+    silently turn every scan into a vacuous negative, which is the one failure
+    this project exists to avoid.
+    """
+    names, provenance, meta = _parse(path)
+    if not names:
+        raise ValueError("no carrier names found in %s" % path)
+    return names, provenance, meta
+
 # Ordering metadata. These are *sequence* definitions, not corpus data, so they
 # stay in code: CARRIER_PRIORITY decides which carriers are tried first, and the
 # sequence inside CARRIER_HACKINGLZ_ORDER is intentional and not derivable.

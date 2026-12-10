@@ -2,6 +2,23 @@
 
 All notable changes to this project.
 
+## [Unreleased]
+
+### Added
+- `--proxy HOST:PORT` — route through an HTTP proxy (`CONNECT` for https,
+  absolute-URI for http) for interception lanes like Burp, or to keep traffic off
+  your own egress. Enforced through the same dry-run chokepoint, which now names the
+  proxy when one is set.
+- `--selftest` — offline verification of the installation: data file plus 241 frozen
+  request digests. No target, no traffic.
+- `--winsxs-file PATH` — read carriers from an operator-supplied file, completing the
+  `--contrib-carriers` loop without editing the package. Refuses an empty file rather
+  than silently turning every scan into a vacuous negative.
+- `detection/patterns.json` + `detection/fixtures/` + `tests/test_detection.py` —
+  machine-readable patterns checked against benign IIS logs and attack samples, so a
+  rule cannot be widened into false positives, and neither breakout encoding form can
+  go missing again (that gap was found only by reading another project's rules).
+
 ## [0.0.2] - 2026-12-10
 
 ### Added

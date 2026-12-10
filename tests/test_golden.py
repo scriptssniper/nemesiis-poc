@@ -31,7 +31,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 
 from nemesiis import carriers, engine
 
-FIXTURE = os.path.join(HERE, "fixtures", "golden_requests.json")
+FIXTURE = os.path.join(os.path.dirname(HERE), "nemesiis", "data", "golden_requests.json")
 NONCE = "a1b2c3d4"          # fixed so digests are deterministic
 _NONCE_RE = re.compile(r"[0-9a-f]{8}")
 

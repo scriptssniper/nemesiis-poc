@@ -1,4 +1,6 @@
 """Corpus integrity: the data file must load to exactly the expected shape."""
+import pytest
+
 from nemesiis import carriers
 
 
@@ -29,3 +31,27 @@ def test_names_are_wellformed():
         assert carriers.arch_of(n) in carriers.ARCHES
         assert carriers.family_of(n) in ("netfx", "netfx4")
         assert carriers.version_of(n)
+
+
+def test_load_accepts_an_external_file(tmp_path):
+    """--winsxs-file: the corpus-growth loop must work without editing the package."""
+    f = tmp_path / "mine.txt"
+    f.write_text("# harvested\n"
+                 "x86_netfx-aspnet_webadmin_b03f5f7f11d50a3a_6.2.9200.16384_none_aabbccdd11223344"
+                 "   # x86 netfx- 6.2.9200.16384 [host-harvested]\n")
+    names, prov, _ = carriers.load(str(f))
+    assert len(names) == 1
+    assert prov[names[0]] == "host-harvested"
+
+
+def test_load_rejects_an_empty_file(tmp_path):
+    """An empty corpus would make every scan a vacuous negative -- refuse it."""
+    f = tmp_path / "empty.txt"
+    f.write_text("# only comments\n")
+    with pytest.raises(ValueError):
+        carriers.load(str(f))
+
+
+def test_load_rejects_a_missing_file():
+    with pytest.raises(OSError):
+        carriers.load("/nonexistent/carriers.txt")

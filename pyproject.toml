@@ -31,7 +31,7 @@ Issues = "https://github.com/scriptssniper/nemesiis-poc/issues"
 packages = ["nemesiis"]
 
 [tool.setuptools.package-data]
-nemesiis = ["data/carriers.txt"]
+nemesiis = ["data/carriers.txt", "data/golden_requests.json"]
 
 [tool.ruff]
 target-version = "py38"
