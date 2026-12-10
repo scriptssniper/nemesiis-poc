@@ -32,3 +32,21 @@ packages = ["nemesiis"]
 
 [tool.setuptools.package-data]
 nemesiis = ["data/carriers.txt"]
+
+[tool.ruff]
+target-version = "py38"
+line-length = 110
+
+[tool.ruff.lint]
+# Correctness first, not formatting taste. UP031 (prefer f-strings over %) is
+# deliberately NOT enabled: the request/payload engine is a verbatim port of the
+# implementation the live results were validated against, and rewriting its string
+# formatting would create diff noise against the very thing the byte-equivalence
+# gate exists to pin. ISC004 (implicit concatenation) is off for the same reason -
+# the flagged sites are intentional multi-line descriptions, verified not to be
+# missing commas. C408 is a test-style preference.
+select = ["F", "E9", "W6", "I", "RUF100"]
+ignore = []
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501"]

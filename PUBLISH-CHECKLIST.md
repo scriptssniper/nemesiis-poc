@@ -35,7 +35,7 @@ remaining sites were then genericised:
 
 Final audit — content scan over every tracked file, for IPv4/IPv6 literals,
 domain-shaped tokens, machine-name-shaped tokens, absolute filesystem paths,
-email addresses, engagement-document filenames and operator identity:
+email addresses, internal-report filenames and operator identity:
 
 ```
 → no matches (the only IP literal is 192.0.2.10, RFC 5737 documentation range)
@@ -44,13 +44,12 @@ email addresses, engagement-document filenames and operator identity:
 Git metadata was checked too: the commit author and committer are a generic
 build identity, not a person.
 
-## Placeholders to fill before publishing
+## Metadata
 
-- [ ] `pyproject.toml` — `authors[0].name` is `TODO: operator`
-- [ ] `LICENSE` — copyright line is `TODO: operator`
-- [ ] **Add `[project.urls]` with a real repository URL.** It is deliberately
-      absent: setuptools validates the field and a placeholder string fails the
-      build (this was caught during testing).
+Filled: `authors` and `[project.urls]` in `pyproject.toml`, and the copyright line
+in `LICENSE`, resolve to a real account rather than a placeholder. `[project.urls]`
+had to be added **with a valid URL**: setuptools validates it and a placeholder
+string fails the build outright (found during testing).
 
 ## Decisions that are the operator's, not this repository's
 

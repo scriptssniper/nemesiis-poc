@@ -10,7 +10,7 @@ tools, so the entry point does not move if the internals are reorganised.
 opening a socket. Catching it here means one guard covers every mode, including
 any future mode that forgets to check the flag.
 """
-from .engine import DryRunBlocked, main  # noqa: F401
+from .engine import DryRunBlocked, main
 
 __all__ = ["main", "run"]
 

@@ -3,7 +3,7 @@ reference implementation it was ported from.
 
 Why this gate exists
 --------------------
-The engagement evidence (markers recorded against live hosts) is only
+Results recorded against live hosts are only
 meaningful if the published tool constructs the identical request. A refactor
 that changes one byte of the traversal, the padding, the encoding or the payload
 invalidates every recorded result. So equivalence is asserted mechanically,
@@ -33,7 +33,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from nemesiis import carriers, engine  # noqa: E402
+from nemesiis import carriers, engine
 
 # Path to a reference implementation to compare against, if one is available
 # locally. When unset the equivalence tests skip rather than fail, so the package
@@ -66,7 +66,7 @@ def norm(s):
 # Full cross-product of the three encoding axes, NOT a hand-picked sample: the
 # encoding tables are the part most likely to drift in a refactor, so every
 # combination is asserted rather than a representative few.
-import itertools  # noqa: E402
+import itertools
 
 ENCODINGS = tuple(itertools.product(
     sorted(engine.BREAKOUT_ENCODINGS),   # breakout
