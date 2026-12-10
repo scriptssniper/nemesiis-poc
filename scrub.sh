@@ -3,7 +3,7 @@
 # untracked file was omitted from a list built with `git ls-files` once, and a client
 # hostname reached a published doc as a result.
 cd "$(dirname "$0")"
-PAT='([0-9]{1,3}\.){3}[0-9]{1,3}|killb|/home/|BMINET|CLONESRV|CHQ-|amanty|chinguitel|apweb2|tekavoul|sedadev|82\.151|102\.216|41\.138|193\.146|nemesiis-cve-2026-142748-poc|INTEL-DELTA|VENDOR-DB-SWEEP|POC-DELTA'
+PAT='([0-9]{1,3}\.){3}[0-9]{1,3}|killb|/home/|BMINET|CLONESRV|CHQ-|amanty|chinguitel|apweb2|tekavoul|sedadev|bnm|bpm\.mr|ige\.mr|eljawal|gendrim|chinguitel|82\.151|102\.216|41\.138|193\.146|nemesiis-cve-2026-142748-poc|INTEL-DELTA|VENDOR-DB-SWEEP|POC-DELTA'
 hits=$(find . -type f \( -name '*.py' -o -name '*.md' -o -name '*.txt' -o -name '*.toml' -o -name '*.yml' -o -name '*.json' \) \
         -not -path './.git/*' -not -path '*__pycache__*' -not -path './build/*' \
         -print0 | xargs -0 grep -InoE ".{0,24}($PAT).{0,24}" 2>/dev/null \

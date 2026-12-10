@@ -2,6 +2,27 @@
 
 All notable changes to this project.
 
+## [0.0.15] - 2026-12-10
+
+### Fixed
+- **`--fleet` resume only remembered positive results.** The done-set was built with
+  `result.startswith("MARKER")`, so every negative — `NOT:404`, `NOT:500`, `NOT:301`,
+  `NOT:NR` — was rescanned on each run, and because the done-set was therefore empty
+  the TSV header was appended again every time. On a fleet where almost everything is
+  negative, "resumable" was effectively false: three successive relaunches of a 40-host
+  sweep each restarted at host 1, re-sending exploit requests to hosts that had already
+  answered.
+
+  Resume now distinguishes **settled** from **transient**: a hit (`MARKER`/`IN_SCOPE`)
+  or an actual HTTP status (`NOT:404`, `NOT:500`, …) is final; a timeout, an unreachable
+  host or a malformed target is retried next run. The header is written only when the
+  file is empty.
+
+  This matters beyond efficiency: on a paced sweep of someone else's estate, redoing
+  settled negatives means re-sending unauthenticated exploit requests for no new
+  information.
+- `tests/test_fleet_resume.py` pins the settled/transient split.
+
 ## [0.0.14] - 2026-12-10
 
 ### Fixed

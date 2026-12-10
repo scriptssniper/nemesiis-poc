@@ -3113,6 +3113,25 @@ def _fleet_one_ex(host, args):
     return host, scheme, last, "", result, "", None, scope_seen
 
 
+
+def _fleet_settled(result):
+    """True when a fleet row is a real answer and need not be retried.
+
+    Settled: a hit (MARKER/IN_SCOPE) or an actual HTTP status (NOT:404, NOT:500).
+    Transient: a timeout, an unreachable host, a malformed target -- those may differ
+    on the next run and are retried.
+
+    This replaced ``result.startswith("MARKER")``, which treated *only* positives as
+    done. On a fleet where almost every host is negative that made resume a no-op: the
+    whole list was rescanned on every run, and the header was rewritten each time
+    because the done-set was empty. Observed 2026-12-10 while sweeping a 40-host list.
+    """
+    if not result:
+        return False
+    if result.startswith(("MARKER", "IN_SCOPE")):
+        return True
+    return result.startswith("NOT:") and result[4:].isdigit()
+
 def run_fleet(args):
     """--fleet: threaded, paced marker check; writes a resumable TSV (host, scheme,
     status, winsxs_tail, result) and prints HIT lines (plus CHECK lines with --check)."""
@@ -3125,14 +3144,14 @@ def run_fleet(args):
     try:
         for line in open(out_path):
             p = line.rstrip("\n").split("\t")
-            if len(p) >= 5 and p[4].startswith("MARKER"):
+            if len(p) >= 5 and p[0] and p[0] != "host" and _fleet_settled(p[4]):
                 done.add(p[0])
     except OSError:
         pass
     todo = [h for h in hosts if h not in done]
     lock = threading.Lock()
     with open(out_path, "a", buffering=1) as out:
-        if not done:
+        if not done and os.path.getsize(out_path) == 0:
             out.write("host\tscheme\tstatus\twinsxs_tail\tresult\n")
         print("fleet: %d hosts, %d already done, workers=%d delay=%.2f"
               % (len(hosts), len(hosts) - len(todo), args.workers, args.delay), flush=True)
