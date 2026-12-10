@@ -5,6 +5,12 @@ published 4663 rules. We are not claiming it. Two things in that content do not
 work as written, both found by testing against live hosts and against this tool's
 own 61-name corpus.
 
+**Scope of these corrections.** They apply to detection content that keys on the
+**carrier path** — the 4663 correlation approach. Content that keys on **URL shape**
+instead (see the kits credited at the bottom) does not use a carrier pattern and is
+unaffected by correction 1. Say which kind you are deploying, because the two have
+different failure modes.
+
 ## 1. The carrier pattern misses the higher-risk family
 
 The published pattern is effectively:
@@ -40,6 +46,25 @@ dangerous than having no rule — it produces false assurance. `detection/README
 gives the two commands.
 
 ## 3. Request-shape signatures need neither
+
+## Credit where detection is ahead of us
+
+Two dedicated kits do detection better than this directory does, and both are worth
+deploying alongside it:
+
+- **`BLuef0x27/nemesiis-detection-kit`** — URL-shape Sigma rules that need no auditing
+  (so they work on day one, unlike our 4663 rule), a process-creation rule for
+  `w3wp.exe → shell`, Sentinel KQL, Splunk SPL, dashboards, IOC documents, and CI that
+  validates the content. It covers the `%u` escape forms, which our log-signature page
+  did **not** until this comparison prompted us to add them.
+- **`offseq/nemesiis-check`** — an IIS log hunter with false-positive regression
+  fixtures (benign logs, ANSI codepage variants, BOM restarts) and a separate exposure
+  scanner. Testing a detection rule against known-benign logs is the discipline that
+  matters, and they do it.
+
+What this directory adds on top of those: the `netfx4?` correction for carrier-path
+rules, and the SACL prerequisite without which the 4663 correlation silently never
+fires.
 
 The IIS log signatures in `iis-log-signatures.md` need no SACL, no auditing and no
 agent — just logs you already retain. They are weaker (a determined encoder can

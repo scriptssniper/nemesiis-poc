@@ -12,19 +12,25 @@ A single request whose **URL** contains all three, in combination:
 |---|---|
 | `/(X(` or `/(S(` | cookieless session token |
 | `...` | the `...`→`..` normalisation the exploit needs |
-| `%E2%80%9C` / `%E2%80%9D` / `%E2%80%A8` | U+201C / U+201D / U+2028 — the quote and line separator used to break out of the generated code |
+| `%E2%80%9C` / `%E2%80%9D` / `%E2%80%A8` | U+201C / U+201D / U+2028 percent-encoded — the quote and line separator used to break out of the generated code |
+| `%u201c` / `%u201d` / `%u2028` | the same three characters in IIS `%u` escape form. **Match both forms** — a rule covering only one of them is half-blind, and the `%u` form is not obvious to think of (we missed it until comparing notes with the detection kits below) |
 
 Individually each is unremarkable. **In one URL segment, together, nothing
 legitimate produces that.**
 
-In IIS logs (`cs-uri-stem` + `cs-uri-query`, decoded):
+In IIS logs (`cs-uri-stem` + `cs-uri-query`) — match on the **encoded** forms, since
+that is what lands in the log:
 
 ```
-/(X(
-.../
-%E2%80%9D      (or the raw UTF-8 bytes E2 80 9D)
-%E2%80%A8      (or the raw UTF-8 bytes E2 80 A8)
+/(X(   or   /(S(
+/.../        or   ..?\        or   \..\
+%E2%80%9C  %E2%80%9D  %E2%80%A8      (percent-encoded)
+%u201c     %u201d     %u2028         (IIS %u escape form -- match both)
+aspnet_webadmin                      (the component name, if it survives into the URL)
 ```
+
+The raw UTF-8 bytes (`E2 80 9C`, `E2 80 9D`, `E2 80 A8`) may also appear if the log
+stores undecoded bytes.
 
 ## Secondary signals
 
