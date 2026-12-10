@@ -2,7 +2,9 @@ name: ci
 on: [push, pull_request]
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # ubuntu-latest is 26.04, which no longer ships Python 3.8/3.9; pin a
+    # runner that still has the full range we declare support for.
+    runs-on: ubuntu-22.04
     strategy:
       matrix:
         python-version: ["3.8", "3.9", "3.10", "3.11", "3.12"]
@@ -11,7 +13,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - run: python -m pip install -e .
+      - run: python -m pip install -e . pytest
       - name: lint (installed here, not in the runtime deps)
         run: |
           python -m pip install --quiet ruff
