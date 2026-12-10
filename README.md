@@ -7,6 +7,11 @@ code execution vulnerability in **IIS + ASP.NET Framework**.
 > written permission to test. Unauthorised use may be a criminal offence. The
 > authors accept no liability for misuse. See `LICENSE`.
 
+**New here?** [**How it works**](HOW-IT-WORKS.md) walks the exploit mechanism
+end to end — the annotated request, the four quirks that compose it, why the
+padding is load-bearing, and why C# pages fail at the path layer rather than in
+the compiler.
+
 ---
 
 ## What the vulnerability is
