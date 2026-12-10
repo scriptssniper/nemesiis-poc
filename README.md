@@ -330,6 +330,29 @@ The vulnerability and its analysis are not our work:
 This project's own contributions are the extended carrier corpus (with provenance),
 the encoding matrix, and the coverage/gap reporting.
 
+
+## Which hosts this cannot help
+
+The fix is a .NET Framework patch. **Some generations have no patch at all**, and they
+are the ones where this technique works *best*, because `.NET 2.0/3.5` has no
+legacy-path-handling switch — the precondition is permanently satisfied:
+
+| generation | status |
+|---|---|
+| Windows Server 2012 / 2012 R2 | **no fix exists** (ESU ended October 2024; the reporter confirms 2012 is affected) |
+| Windows 7 / Server 2008 R2 | long past EOL — no fix |
+| Windows Server 2008 / 2003 | no fix |
+
+For those, **removal from the internet is the only remediation**, and a scan result
+will always be negative in the sense that matters least: not "safe", just "not fixed
+and not fixable".
+
+That is also the honest context for this tool's own carrier corpus. Of the names it
+holds that the most-starred public corpus does not, several are for the generations
+in the table above. Improving coverage *there* improves coverage of hosts that cannot
+be patched — which is worth knowing before treating a wider corpus as purely
+defensive.
+
 ## Testing
 
 ```bash

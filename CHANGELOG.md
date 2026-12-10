@@ -2,6 +2,18 @@
 
 All notable changes to this project.
 
+## [0.0.8] - 2026-12-10
+
+### Documentation
+- README now states plainly **which hosts this cannot help**: Server 2012 / 2012 R2,
+  Windows 7 / Server 2008 R2, Server 2008 and 2003 have **no fix at all**, and they are
+  where the technique works best (`.NET 2.0/3.5` has no legacy-path-handling switch, so
+  the precondition is permanently met). For those, removal from the internet is the only
+  remediation.
+- It also records that several of this corpus's names beyond the most-starred public
+  one are for exactly those generations — so widening coverage there widens coverage of
+  hosts that cannot be patched. Stated because it is true, not to argue a position.
+
 ## [0.0.7] - 2026-12-10
 
 ### Added
