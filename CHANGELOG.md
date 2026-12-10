@@ -2,6 +2,31 @@
 
 All notable changes to this project.
 
+## [0.0.20] - 2026-12-10
+
+### Fixed
+- **The `PATH-REJECTED` control probe now runs in `--fleet` too**, closing the gap
+  v0.0.19 shipped with. It was wired into the single-target path only — which is the
+  wrong way round: the fleet is where the cost lives, and where 62 carriers x 40 hosts
+  produced the measured ~270 s per host.
+
+  `--smart` fleet output is now explicit per verdict rather than generic:
+
+  ```
+  host A  Exchange/OWA detected -- a 302 to the OWA error page is the documented NEGATIVE
+  host B  no ASP.NET pipeline visible in the banner (nginx/openresty/HTTPAPI)
+  host C  PATH-REJECTED / NOT TESTED -- host refuses the request shape, measured
+          with a same-length benign request
+  ```
+
+  All three spend **zero carriers** (`winsxs=-`). Verified live on a 3-host smart run.
+
+### Process note
+The v0.0.19 gap existed because I had broken anchor-based patching four times and
+stopped rather than change method. This one was applied by **AST-locating the
+function, then editing by line offset**, with a parse check after each step — which
+worked first time. The tooling lesson is recorded here rather than in my head.
+
 ## [0.0.19] - 2026-12-10
 
 ### Added

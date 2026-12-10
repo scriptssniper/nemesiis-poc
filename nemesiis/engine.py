@@ -3110,6 +3110,8 @@ def _fleet_one_ex(host, args):
         args.banner_token = (fp or {}).get("iis_token") or None
     last = "NO RESPONSE"
     scope_seen = False
+    shape_checked = False   # one benign probe settles 400=shape vs 400=name
+    shape_rejected = False
     depths = dots_values(args)
     host_header = getattr(args, "host_header", None)
     miss_map = {} if args.no_cache else miss_map_for(base, host_header)
@@ -3155,9 +3157,22 @@ def _fleet_one_ex(host, args):
                 last_status = status
             if args.delay:
                 time.sleep(args.delay)
+        # A 400 could be 'wrong name' or 'this host refuses the shape'. One benign
+        # same-length request measures which, instead of spending the remaining
+        # carriers (measured: 186 requests, ~240 s per host).
+        if (not shape_checked and last and " 400 " in str(last)
+                and str(last).startswith("HTTP/")):
+            shape_checked = True
+            if " 400 " in shape_control(base, path, args):
+                shape_rejected = True
+                break
         # cache the carrier's hard misses (4xx only) for later runs.
         if not args.no_cache and name and hard_depths:
             record_miss(base, name, last_status, hard_depths, host_header)
+    if shape_rejected:
+        # The same-length benign request was refused too, so the SHAPE is the
+        # problem, not the name. 'not vulnerable' here would be a lie.
+        return host, scheme, "PATH-REJECTED", "", "NOT:path", "", None, False
     mm = re.search(r"\b([1-5]\d{2})\b", last or "")
     code = mm.group(1) if mm else ("ERR" if last.startswith("ERR:") else "NR")
     result = ("IN_SCOPE" if scope_seen else "NOT") + ":" + code
@@ -3407,6 +3422,22 @@ def run_fleet(args):
                           "note=%s result=%s"
                           % (row[0], row[2], row[3] or "-", in_scope_part,
                              IN_SCOPE_NOTE, result), flush=True)
+                elif result == "NOT:path":
+                    print("CHECK host=%s status=PATH-REJECTED verdict=NOT TESTED "
+                          "winsxs=- in_scope=false note=host refuses the request shape "
+                          "(URL/segment limit or request filtering), measured with a "
+                          "same-length benign request -- the host was NOT tested "
+                          "result=%s" % (row[0], result), flush=True)
+                elif result == "NOT:not-iis":
+                    print("CHECK host=%s status=%s verdict=NOT VULNERABLE winsxs=- "
+                          "in_scope=false note=no ASP.NET pipeline visible in the banner "
+                          "(nginx/openresty/HTTPAPI) -- no carrier could resolve "
+                          "result=%s" % (row[0], row[2], result), flush=True)
+                elif result == "NOT:owa":
+                    print("CHECK host=%s status=%s verdict=NOT VULNERABLE winsxs=- "
+                          "in_scope=false note=Exchange/OWA detected -- a 302 to the OWA "
+                          "error page is the documented NEGATIVE; see OWA-NOTES "
+                          "result=%s" % (row[0], row[2], result), flush=True)
                 else:
                     cv, cn = check_verdict(row[2], False)
                     cap = int(getattr(args, "max_names", 0) or 0)
