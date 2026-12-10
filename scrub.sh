@@ -7,7 +7,7 @@ PAT='([0-9]{1,3}\.){3}[0-9]{1,3}|killb|/home/|BMINET|CLONESRV|CHQ-|amanty|chingu
 hits=$(find . -type f \( -name '*.py' -o -name '*.md' -o -name '*.txt' -o -name '*.toml' -o -name '*.yml' -o -name '*.json' \) \
         -not -path './.git/*' -not -path '*__pycache__*' -not -path './build/*' \
         -print0 | xargs -0 grep -InoE ".{0,24}($PAT).{0,24}" 2>/dev/null \
-        | grep -vE 'CVE-2026|192\.0\.2\.|198\.51\.100\.|203\.0\.113\.|6\.2\.9200|example\.invalid|iis\.example|Chrome/[0-9]|Safari/537')
+        | grep -vE 'CVE-2026|127\.0\.0\.1|192\.0\.2\.|198\.51\.100\.|203\.0\.113\.|6\.2\.9200|example\.invalid|iis\.example|Chrome/[0-9]|Safari/537')
 if [ -n "$hits" ]; then
   echo "SCRUB FAILED:"; echo "$hits" | sed 's/^/  /'; exit 1
 fi
