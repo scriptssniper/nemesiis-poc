@@ -2,6 +2,35 @@
 
 All notable changes to this project.
 
+## [0.0.6] - 2026-12-10
+
+### Security / opsec
+- **The default `User-Agent` no longer names the tool.** It was the literal
+  `nemesiis-cve-2026-142748-poc` — sent on every request, logged by default in every
+  target's IIS, trivially greppable, and identical to the published default, so
+  anyone using this tool produced indistinguishable traffic. It is now a generic
+  browser string, overridable with `--user-agent`. **Existing logs still contain the
+  old value**; this changes future traffic only.
+
+### Fixed
+- **The no-marker verdict implied only two causes.** A `200` without a marker read as
+  "patched / not VB-ASP.NET", but compilation `debug="true"` is a third: the generated
+  source then begins with `#ExternalChecksum` instead of `#ExternalSource` and the
+  payload cannot compile at all. That verdict would be vacuous for a reason the output
+  did not mention. The text now names it.
+
+### Added
+- `tests/test_cmd_semantics.py` — asserts the two cmd traps behind a false "clean"
+  result, against real cmd semantics under `wine`: (1) an unparenthesised redirect in an
+  `a & b & c` chain drops every command but the last; (2) `if cond cmd1 & cmd2` puts
+  `cmd2` inside the `if` body, so one false condition silently removes every later
+  check *including any sentinel*. Skipped where wine is absent. This is the guard that
+  would have prevented both.
+
+### Changed
+- Golden digests regenerated (241 cases) — an intentional request-construction change,
+  since the `User-Agent` is part of the request bytes.
+
 ## [0.0.5] - 2026-12-10
 
 ### Fixed

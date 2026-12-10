@@ -98,6 +98,10 @@ Useful flags: `--triage` / `--exhaustive` (staged vs full carrier×depth),
 `--traversal-enc` / `--backslash-enc` / `--breakout-enc`, `--host-header`,
 `--delay`, `--dry-run`, `--json`, `--stats`.
 
+The default `User-Agent` is a **generic browser string**, not the tool's name.
+Earlier versions sent `nemesiis-cve-2026-142748-poc`, which named the tool in every
+target's logs; override with `--user-agent` if you want something else.
+
 **`--dry-run` opens no socket on any code path** — use it to see exactly what would
 be sent before sending it. It is enforced at a single send chokepoint precisely
 because per-mode checks get forgotten, and it names the proxy when one is configured.
