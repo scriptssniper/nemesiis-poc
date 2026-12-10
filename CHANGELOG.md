@@ -2,6 +2,14 @@
 
 All notable changes to this project.
 
+## [0.0.2] - 2026-12-10
+
+### Added
+- self-verifying golden-file test suite (254 tests without external deps)
+- `detection/` pack: Sigma rule, IIS log signatures, carrier regex, and empirical
+  corrections to the published detection content
+- `--contrib-carriers`: one-command corpus contribution from a host you can read
+
 ## [0.0.1] - 2026-12-10
 
 ### Fixed
