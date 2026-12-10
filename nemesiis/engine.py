@@ -1811,6 +1811,11 @@ def response_in_scope(head):
     )
 
 
+def _cap(names, args):
+    n = int(getattr(args, "max_names", 0) or 0)
+    return names[:n] if n and names else names
+
+
 def target_names(args, target=None):
     """WinSxS name list for a run: honours --simple/--file/--winsxs/--no-cache/--arch.
 
@@ -1827,14 +1832,14 @@ def target_names(args, target=None):
     if args.simple or args.target_rel:
         names = [None]
     elif args.winsxs:
-        return order_by_arch(list(args.winsxs), args.arch)
+        return _cap(order_by_arch(list(args.winsxs), args.arch), args)
     elif args.no_cache:
         names = list(WINSXS_DIRS)
         names = order_by_priority(names)
         names = order_by_arch_stage(names, triage=bool(getattr(args, "triage", False)),
                                     arch=args.arch,
                                     all_arch=bool(getattr(args, "all_arch", False)))
-        return order_by_arch(names, args.arch)
+        return _cap(order_by_arch(names, args.arch), args)
     else:
         names = order_names(target)
         miss_map = miss_map_for(target, getattr(args, "host_header", None))
@@ -1849,7 +1854,7 @@ def target_names(args, target=None):
                                     all_arch=bool(getattr(args, "all_arch", False)))
         if winner and winner in names:      # cache-first survives all re-ordering
             names = [winner] + [n for n in names if n != winner]
-        return order_by_arch(names, args.arch)
+        return _cap(order_by_arch(names, args.arch), args)
     names = order_by_priority(names)
     names = order_by_arch_stage(names, triage=bool(getattr(args, "triage", False)),
                                 arch=args.arch,
@@ -3333,6 +3338,10 @@ def run_fleet(args):
                              IN_SCOPE_NOTE, result), flush=True)
                 else:
                     cv, cn = check_verdict(row[2], False)
+                    cap = int(getattr(args, "max_names", 0) or 0)
+                    if cap and not result.startswith("MARKER"):
+                        cn += (" -- PARTIAL: stopped after %d carriers (--max-names); this "
+                               "is not evidence of absence" % cap)
                     print("CHECK host=%s status=%s verdict=%s winsxs=%s%s note=%s result=%s"
                           % (row[0], row[2], cv, row[3] or "-", in_scope_part,
                              cn, result), flush=True)
@@ -3582,6 +3591,12 @@ def main():
                              "X-AspNet-Version banner, and which carrier family that "
                              "implies (netfx- vs netfx4-) with a corpus HELD/MISSING "
                              "verdict. Works with --fleet. Sends no payload.")
+    parser.add_argument("--max-names", type=int, default=0, metavar="N",
+                        help="cap carriers tried per host (0 = no cap). A 400/404 host "
+                             "otherwise costs every carrier x every depth: measured "
+                             "~186 requests and ~240s per host on a fleet. Results from a "
+                             "capped run are PARTIAL and are labelled as such -- they "
+                             "are not evidence of absence.")
     parser.add_argument("--check", action="store_true",
                         help="marker-only verdict + response attribution + corpus-coverage "
                              "annotation (one line; --json for JSON, the coverage object rides "

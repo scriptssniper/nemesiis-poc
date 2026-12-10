@@ -2,6 +2,36 @@
 
 All notable changes to this project.
 
+## [0.0.18] - 2026-12-10
+
+### Added
+- **`--max-names N`** — cap the carriers tried per host, and **label the result
+  PARTIAL** when the cap was hit.
+
+  Measured, not estimated: a host answering `400`/`404` costs *every* carrier × *every*
+  depth, because the loop's `break` exits only the depth loop and the carrier loop
+  continues. That is ~**186 requests and ~240 s per host** (observed 270 s/host on a
+  real fleet). It is where the entire sweep's runtime went — not the network, which was
+  measured at 102 ms median RTT with every port reachable.
+
+  ```python
+  if vulnerable or not is_soft_fail(status):
+      break        # <- depth loop only; the next carrier is still tried
+  ```
+
+  A capped run reports `PARTIAL: stopped after N carriers (--max-names); this is not
+  evidence of absence`, so a time-bounded sweep cannot be mistaken for a clean one.
+
+### What this does NOT fix
+- The underlying behaviour is deliberate: different carriers matter, and a `404` is
+  name-specific, so trying the next name is correct. The cap bounds the cost; it does
+  not make the search smarter.
+- **The real fix is to let the fingerprint choose the carriers.** `--fingerprint`
+  already pins the generation (`IIS/8.5` → 2012 R2), but `--check` still tries all 62
+  names against it. Wiring the two together is the next change, and it would take a
+  40-host sweep from hours to about a minute.
+- `tests/test_max_names.py` pins the cap and the no-cap default.
+
 ## [0.0.17] - 2026-12-10
 
 ### Changed
