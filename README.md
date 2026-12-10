@@ -1,0 +1,233 @@
+# NemesIIS — CVE-2026-142748
+
+Detection and reference tooling for **CVE-2026-142748**, an unauthenticated remote
+code execution vulnerability in **IIS + ASP.NET Framework**.
+
+> ⚠️ **Authorised testing only.** Run this against systems you own or have explicit
+> written permission to test. Unauthorised use may be a criminal offence. The
+> authors accept no liability for misuse. See `LICENSE`.
+
+---
+
+## What the vulnerability is
+
+Three independent logic flaws chain into code execution. None is sufficient alone.
+
+1. **Legacy `...` path normalisation + a weak suspicious-path check.**
+   `LegacyNormalizePath` collapses `...` (and `....`) into `..`, while HTTP.sys and
+   IIS treat them as ordinary file names. Paths **over 259 characters** bypass
+   `IsSuspiciousPhysicalPath`'s `GetFullPath` check and fall through to a
+   hand-rolled detector that only looks for `\..\`. This is why the traversal needs
+   a padding segment: the pad exists to push the concatenation past that length.
+
+2. **Cookieless-session path/query confusion.** `aspnet_filter.dll` strips
+   cookieless tokens (`/(X(A))/`). When `?` immediately follows a traversal,
+   `savedQuery` is not rewound with `ACTION_BACKUP`, so the query text becomes part
+   of the path.
+
+3. **Unescaped file name in generated code.** ASP.NET writes the source file's
+   physical path into the generated unit without escaping. `VBCodeGenerator`
+   accepts `U+201C`/`U+201D` as string delimiters and `U+2028` as a line break —
+   and all three are legal in Windows file names, unlike ASCII `"`. Injected VB
+   inside `Shared Sub New` (`.cctor`) therefore executes **before** ASP.NET raises
+   the "leading `..`" error.
+
+The landing point is a VB.NET page in the WinSxS component store
+(`aspnet_webadmin\default.aspx`) — a DCS-compressed page with no language
+directive, so ASP.NET compiles it as VB. Because the gadget is a `.cctor`, it runs
+**once per compilation unit**, so each request needs a distinct virtual path
+(handled here with random padding).
+
+**The C# case is blocked, by design, at the path layer.** Breaking out of C#
+`#line "…"` needs a real ASCII `"` in the physical path, which Windows file names
+cannot contain; for C# the set of characters that closes a string and the set that
+may appear in a path do not intersect. VB works only because `U+201D` is in both
+sets. Only the `page` variants are affected — the `universal` technique targets the
+in-box VB page and is **application-language independent**.
+
+## Affected configuration
+
+All of the following must hold:
+
+- IIS with **ASP.NET Framework 4.x**
+- `httpRuntime targetFramework < 4.6.2` (legacy path handling on)
+- **Unpatched** — fixed in the 2026-12-08 Microsoft update
+- Webroot on the `C:` drive (the `universal` technique's requirement)
+- The request must reach the page-compilation stage (no auth/IP-allow-list in front)
+
+> **Server 2012 / 2012 R2 have no fix for this CVE.** Removal from the internet is
+> the only remediation for those generations.
+
+## Install and use
+
+No runtime dependencies, Python 3.8+.
+
+```bash
+pip install .
+# or run from a checkout
+python -m nemesiis --help
+```
+
+Typical use — **start with a marker probe**, lowest impact:
+
+```bash
+# harmless marker: writes NEMESIIS-RCE:<hostname> into the response
+nemesiis --target https://example.invalid --check
+
+# pin a known carrier, staged depths
+nemesiis --target https://example.invalid --check \
+  --winsxs x86_netfx4-aspnet_webadmin_..._none_... --dots 8 --delay 1.0
+
+# what can this corpus even reach?
+nemesiis --coverage
+```
+
+Useful flags: `--triage` / `--exhaustive` (staged vs full carrier×depth),
+`--arch x86|amd64|arm64|auto`, `--all-arch`, `--dots`, `--pad` / `--pad-auto`
+/ `--webroot-len` / `--webroot-preset`, `--split`, `--base-path`,
+`--traversal-enc` / `--backslash-enc` / `--breakout-enc`, `--host-header`,
+`--delay`, `--dry-run`, `--json`, `--stats`.
+
+**`--dry-run` opens no socket on any code path** — use it to see exactly what would
+be sent before sending it.
+
+> ⚠️ Post-exploitation flags (`--harvest`) read configuration and secret-class
+> strings from a host you have already exploited. They are included for
+> completeness and are **not** needed for detection or verification.
+
+## The techniques
+
+`--help` lists every flag; these are the distinct *approaches*, which matter
+because they fail for different reasons.
+
+| approach | how | notes |
+|---|---|---|
+| **universal** (default) | inject into the in-box VB page in the WinSxS store | **application-language independent** — works on C# apps. Requires the webroot on `C:` |
+| **simple** (`--simple`, `--page`) | inject into a real VB `.aspx` page under the app, reached by a `..%20/` traversal | no WinSxS directory name needed. `--page-lang vb\|none\|c#` declares the target page's directive — only `vb` and `none` are attackable, and `c#` is refused rather than attempted |
+| **`--proc` / `--native`** | execute without `WScript.Shell` COM | for hosts where COM is blocked; `--native` takes a shellcode-free in-process path. Both are **blind** — confirm out-of-band |
+
+Getting the command *in* is the other constraint:
+
+- `--header-cmd` carries it in a request header — no URL length or slash limit
+- `--query-cmd` carries it in `?q=` (rides the cookieless path/query confusion)
+- `--compact` fits a minimal payload inside the http.sys per-segment ceiling
+- `--split` / `--split-chars` spread a long payload across segments under that
+  ceiling (<=240 decoded chars each by default)
+- `--dots {8,12,16}` sets traversal depth (must be >= the depth from the app root
+  back to `C:\`); `--pad` / `--pad-auto` / `--webroot-len` / `--webroot-preset`
+  size the padding segment
+
+Post-exploitation modes, in increasing impact — all read-only unless stated:
+
+`--check` (marker) · `--patch-check` (read `System.Web.dll` build) ·
+`--read` / `--download` (file read) · `--exec` / `--exec-split` (spawn) ·
+`--harvest keys|secrets|all` (config posture, secrets — see the warning above).
+
+A few flags whose purpose is not obvious from the name:
+
+- `--no-cache` — ignore the per-host negative cache and re-probe carriers that
+  previously missed. The cache is what makes repeat runs cheap; this is the
+  escape hatch when you think a miss was environmental.
+- `--iis-version` — assert the target's IIS version when the `Server:` banner is
+  absent, so the corpus-gap annotation can still fire. It never guesses from
+  `System.Web.dll` alone.
+- `--sidestep` (alias `--maxlen-bypass`) — the `maxUrlLength` sidestep form, for
+  hosts where the padded path exceeds the configured limit.
+- `--disclose` — read-only error-message disclosure rather than code execution.
+- `--workers` / `--out` — concurrency and output path for `--fleet`.
+
+## The carrier corpus
+
+The WinSxS folder name embeds the assembly identity, so it differs per
+architecture, per carrier family and per installed servicing level. The corpus
+lives in **[`nemesiis/data/carriers.txt`](nemesiis/data/carriers.txt)** as data,
+not code:
+
+```
+<name>    # <arch> <family> <version> [provenance]
+```
+
+Two families, versioned differently:
+
+| family | meaning | folder token is | count held |
+|---|---|---|---|
+| `netfx4-` | ASP.NET 4.x — installable on any generation | the **.NET** build (`4.0.*`) | 50 |
+| `netfx-` | ASP.NET 2.0/3.5 — **in-box**, ships with the OS | the **Windows** build (`6.3.9600.16384`) | 11 |
+
+Provenance labels are deliberately generic:
+
+- `live-validated` — confirmed to compile and execute on a live host
+- `host-harvested` — enumerated from a host's WinSxS store
+- `public-corpus` — from published community carrier listings
+- `derived` — computed from a sibling (the architecture delta is constant:
+  `hash(x86) − hash(amd64) = 0x47AD36D7147C2906`, so one real name yields its arch sibling)
+- `unknown` — origin not recorded; treat as unverified
+
+**To extend:** harvest from a host of the target generation with
+`dir /b C:\Windows\WinSxS\*aspnet_webadmin*` and append the names. That is the only
+reliable route — the folder hash is not derivable from the component identity.
+
+## Coverage, and why a negative can be vacuous
+
+`--coverage` reports which OS generations the corpus can and cannot reach, and
+`--check` annotates the verdict when the target's own `Server:` banner identifies a
+generation with **no held carrier**:
+
+```
+note=... CORPUS-GAP: target is IIS/8.0 (Windows Server 2012, netfx- 6.2.9200) and no
+matching carrier is held -- a legacy-runtime (2.0/3.5) result here would be VACUOUS
+```
+
+We hold **no `netfx-` carrier for 2003, 2008, 2008R2 SP1 or 2012**. So on those
+generations a no-marker result cannot distinguish "the technique fails" from "this
+corpus cannot reach it" — and those are exactly the generations where
+`.NET 2.0/3.5`'s always-on legacy path handling makes the technique *most* likely to
+work. **Never report such a result as "not vulnerable".**
+
+## Detection
+
+- A single URL segment containing `/(X(` or `/(S(` (cookieless token), `...`, and
+  Unicode `U+201C`/`U+201D`/`U+2028` — the combination is the signature.
+- A request whose **path** contains a `?` (path/query confusion).
+- Requests resolving into `\Windows\WinSxS\*aspnet_webadmin*`.
+- Repeated requests to the **same** virtual directory with different content shortly
+  after one that failed (compilation-cache probing); different paths of the same
+  shape in volume (`.cctor` collision avoidance).
+- Process/child-process telemetry: `w3wp.exe` spawning `csc.exe`/`vbc.exe`, and
+  `vbc.exe` running **twice per compilation**.
+- File-read correlation: reads of `aspnet_webadmin\default.aspx` followed by code
+  generation in `Temporary ASP.NET Files`. **This needs object-access auditing
+  (SACL) enabled on those paths or the rule will never fire.**
+
+## Remediation
+
+1. Apply the 2026-12-08 update where a fix exists.
+2. **Server 2012 / 2012 R2 — remove from the internet.** There is no patch.
+3. Ensure `targetFramework >= 4.6.2` where the application allows it.
+4. **Regenerate `machineKey`**, including auto-generated keys. Automatically
+   generated keys persist and are harvestable; a patch alone does not evict an
+   attacker who has already read them.
+5. Review `UrlSegmentMaxLength` / `maxUrlLength`. Unusually wide values are worth
+   investigating, and reducing them narrows the technique.
+6. WAF: request-path rules for the signatures above.
+
+## Credits
+
+The vulnerability and its analysis are not our work:
+
+- **Searchlight Cyber** (Adam Kues) — disclosure and writeup
+- **VulnCheck** — root-cause analysis
+- **`dinosn/CVE-2026-142748`**, **`cssxn/CVE-2026-142748`** — reference implementations
+- **`AabyssZG/NemesIIS-CVE-2026-142748`**, **`stevenyu113228/nemesiis-cve-2026-142748`**
+  — community reimplementations
+
+This project's own contributions are the extended carrier corpus (with provenance),
+the encoding matrix, and the coverage/gap reporting.
+
+## Notes
+
+- The marker prefix `NEMESIIS-RCE` is part of the payload bytes. Override it with
+  `--tag` if you need a distinct marker.
+- `--fleet` operates on a host list and sends marker probes at a paced rate; it is
+  built for wide internal sweeps and is easy to point at infrastructure you do not
+  own. Read the flag help before using it.

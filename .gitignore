@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.venv/
+venv/
+
+# per-host probe caches and any operator-local artefacts
+profiles.json
+*.log
+evidence/
+loot/

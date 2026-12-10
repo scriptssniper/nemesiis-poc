@@ -1,0 +1,30 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.8", "3.9", "3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install -e .
+      - name: lint (installed here, not in the runtime deps)
+        run: |
+          python -m pip install --quiet ruff
+          ruff check nemesiis tests
+      - name: syntax floor (declared requires-python)
+        run: |
+          python - <<'PY'
+          import ast, pathlib
+          for f in list(pathlib.Path("nemesiis").rglob("*.py")) + list(pathlib.Path("tests").rglob("*.py")):
+              ast.parse(f.read_text(), feature_version=(3, 8))
+          print("all files parse under the 3.8 grammar")
+          PY
+      - name: smoke (offline coverage)
+        run: python -m nemesiis --coverage
+      - name: tests
+        run: python -m pytest tests/ -q
