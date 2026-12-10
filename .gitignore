@@ -12,3 +12,7 @@ profiles.json
 *.log
 evidence/
 loot/
+
+# the detection pack's log fixtures ARE test data, not operator artefacts --
+# the blanket *.log above silently excluded them, and CI caught it
+!detection/fixtures/**/*.log

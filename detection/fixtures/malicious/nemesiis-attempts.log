@@ -1,0 +1,6 @@
+# Synthetic exploitation attempts. Every line here MUST be flagged.
+# Shapes are taken from the tool's own request construction, not invented.
+GET /(X(A))/:%E2%80%9D,1)%E2%80%A8%23If%20P=0%E2%80%A8Shared%20Sub%20New/.../.../.../.../.../.../.../.../Windows/WinSxS/x86_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.9664.16426_none_1d363a66af05244f/default.aspx/ssssssssssssssssssssssssssssssssssssssssss/..?\..\..\..\..\..\..\..\..\..\..\..\..\..\..?x HTTP/1.1
+GET /(X(A))/:%u201d,1)%u2028%23If%20P=0/..../..../..../..../Windows/WinSxS/x86_netfx-aspnet_webadmin_b03f5f7f11d50a3a_6.3.9600.16384_none_fae7ec4908907629/default.aspx HTTP/1.1
+GET /default/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA:%E2%80%9D,1)%E2%80%A8%23If%20P=0/..%20/default.aspx HTTP/1.1
+GET /(S(xyz))/.../Windows/WinSxS/amd64_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.15713.0_none_a5d8238806c983c2/default.aspx/sss/..?\..\..?x HTTP/1.1
