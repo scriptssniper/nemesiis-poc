@@ -2,6 +2,27 @@
 
 All notable changes to this project.
 
+## [0.0.9] - 2026-12-10
+
+### Fixed
+- **A regression I introduced in v0.0.5 broke `--patch-check` and `--exec`.** Wrapping the
+  spawn command in parentheses unconditionally was right for an `a & b & c` chain, but a
+  command carrying its own parentheses -- e.g. `(Get-Item X).VersionInfo.FileVersion` --
+  gets parsed by `cmd` as *its own grouping*, and the read-back returned `500` with no
+  output at all. `--patch-check` had worked before the wrap.
+
+  Now wraps **only when the command contains `&`**, which is the case the wrap exists for.
+  Caught by running `--patch-check` against a live host; **every unit test passed while it
+  was broken**, because the fault is in cmd's parsing of the delivered command, which no
+  offline test exercised.
+
+  Live-verified after the fix: `version=4.8.4667.0 verdict=UNPATCHED` — matching the value
+  recorded for that host in the engagement, an independent cross-check.
+
+### Note
+- `--patch-check` and `--exec` are now **live-verified** for the first time since the
+  rev-8 work; the marker path was re-confirmed on the same host after the User-Agent change.
+
 ## [0.0.8] - 2026-12-10
 
 ### Documentation

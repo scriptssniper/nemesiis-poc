@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nemesiis"
-version = "0.0.8"
+version = "0.0.9"
 description = "Detection and reference tooling for CVE-2026-142748 (NemesIIS): pre-auth RCE in IIS + ASP.NET Framework"
 readme = "README.md"
 requires-python = ">=3.8"
