@@ -2,6 +2,26 @@
 
 All notable changes to this project.
 
+## [0.0.5] - 2026-12-10
+
+### Fixed
+- **`--exec-split` (and `--exec`, `--patch-check`) discarded all but the last
+  command's output.** The cmd.exe argument was built without parentheses, so in
+  `a & b & c` the redirect bound to `c` only and `a`/`b` wrote nowhere. A hunt
+  therefore returned only its sentinel line — the structure looked correct, the
+  sentinel proved the chain ran, and every indicator was silently absent, which
+  reads as a clean host. Reproduced with real cmd semantics under `wine`:
+
+      cmd /c echo ONE & echo TWO & echo THREE > a.txt    ->  a.txt = [THREE]
+      cmd /c (echo ONE & echo TWO & echo THREE) > b.txt  ->  b.txt = [ONE|TWO|THREE]
+
+  Three of the four spawn sites had this; `_harvest_exec` had always wrapped
+  correctly, which is why it went unnoticed.
+
+### Added
+- `tests/test_exec_spawn.py` — source-level regression test that fails if any
+  spawn site stops parenthesising. Verified to have teeth against the old form.
+
 ## [0.0.4] - 2026-12-10
 
 ### Fixed

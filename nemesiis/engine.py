@@ -2185,7 +2185,7 @@ def run_exec(args):
     request 2 reads <tmp> back through the --read path and prints the output.
     Returns 1 when the read-back carried the marker (output present)."""
     outfile = args.exec_out
-    spawn_args = "/c " + args.exec_cmd + " > " + outfile + " 2>&1"
+    spawn_args = "/c (" + args.exec_cmd + ") > " + outfile + " 2>&1"
     for name in target_names(args):
         print("EXEC target=%s winsxs=%s cmd=%s tmp=%s" % (args.target, name, args.exec_cmd, outfile))
         spawn = _spawn_exec(args, name, spawn_args)
@@ -2218,7 +2218,11 @@ def run_exec_split(args):
     Returns 1 when either read-back carried the marker."""
     out_o = args.exec_split_out + "o.txt"
     out_e = args.exec_split_out + "e.txt"
-    spawn_args = "/c " + args.exec_split_cmd + " > " + out_o + " 2> " + out_e
+    # The parens are load-bearing. Without them cmd binds the redirect to the LAST
+    # command in an "a & b & c" chain and the earlier commands' output goes nowhere,
+    # so a multi-command --exec-split returns a plausible-looking but incomplete
+    # result. This differed from _harvest_exec, which had always wrapped correctly.
+    spawn_args = "/c (" + args.exec_split_cmd + ") > " + out_o + " 2> " + out_e
     for name in target_names(args):
         print("EXEC-SPLIT target=%s winsxs=%s cmd=%s stdout=%s stderr=%s"
               % (args.target, name, args.exec_split_cmd, out_o, out_e))
@@ -2394,7 +2398,7 @@ def run_patch_check(args):
     Exit codes: 0 PATCHED, 1 UNPATCHED, 2 UNKNOWN (exec could not run, e.g. a
     process-sandboxed host)."""
     outfile = args.patch_out
-    spawn_args = "/c " + PATCH_CMD + " > " + outfile + " 2>&1"
+    spawn_args = "/c (" + PATCH_CMD + ") > " + outfile + " 2>&1"
     result = {"target": args.target, "winsxs": None, "version": None, "versions": [],
               "raw": None, "verdict": "UNKNOWN", "branch": "unknown", "note": ""}
     for name in list(target_names(args))[:max(1, args.patch_names)]:
