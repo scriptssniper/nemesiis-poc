@@ -3132,6 +3132,164 @@ def _fleet_settled(result):
         return True
     return result.startswith("NOT:") and result[4:].isdigit()
 
+
+# --------------------------------------------------------------------------- #
+# --fingerprint : ONE benign request, then decide which carriers are worth it  #
+# --------------------------------------------------------------------------- #
+def _hdrs(head):
+    """Lowercased header name -> list of values, from a raw response head."""
+    out = {}
+    for line in (head or b"").split(b"\r\n")[1:]:
+        k, _, v = line.partition(b":")
+        if not k.strip():
+            continue
+        out.setdefault(k.strip().lower().decode("latin-1", "replace"),
+                       []).append(v.strip().decode("latin-1", "replace"))
+    return out
+
+
+def _h1(h, name):
+    v = h.get(name) or []
+    return v[0] if v else ""
+
+
+# Edge/proxy markers: if any of these is present the response came from a CDN or a
+# reverse proxy, so a negative says nothing about the origin server behind it.
+_EDGE_HDRS = ("cf-ray", "cf-cache-status", "x-cache", "x-served-by", "x-varnish",
+              "x-akamai-request-id", "akamai-grn", "x-fastly-request-id",
+              "x-azure-ref", "x-cdn")
+_EDGE_SERVER = ("cloudflare", "akamai", "cloudfront", "varnish", "fastly", "azure")
+# Exchange/OWA specific: identifies the app class before any carrier is spent.
+_EXCH_HDRS = ("x-owa-version", "x-feserver", "x-diaginfo", "x-beserver",
+              "x-calculatedbetarget", "x-mailboxserver")
+
+
+def _classify(head):
+    """Pure classification of one response head -> verdict + routing hints.
+
+    Split out of fingerprint() so it can be tested offline against synthetic headers.
+    The verdict decides *where to spend requests*; it never decides vulnerability.
+    """
+    h = _hdrs(head)
+    server = _h1(h, "server")
+    powered = _h1(h, "x-powered-by")
+    aspnet = _h1(h, "x-aspnet-version")
+    mvc = _h1(h, "x-aspnetmvc-version")
+    cookies = " ".join(h.get("set-cookie") or [])
+    low_srv = server.lower()
+
+    httpapi = "microsoft-httpapi" in low_srv
+    edge = [k for k in _EDGE_HDRS if h.get(k)] or [t for t in _EDGE_SERVER if t in low_srv]
+    exch = [k for k in _EXCH_HDRS if h.get(k)]
+    owa_ver = _h1(h, "x-owa-version")
+    aspnet_cookie = ("ASP.NET_SessionId" in cookies) or (".ASPXAUTH" in cookies)
+    sharepoint = bool(_h1(h, "microsoftsharepointteamservices")
+                      or _h1(h, "x-sharepointhealthscore"))
+
+    iis = iis_from_server(server) or iis_from_server(powered)
+    cov = coverage_for_iis(iis) if iis else None
+    if aspnet.startswith("2.0."):
+        family = "netfx-"
+    elif aspnet.startswith("4.0."):
+        family = "netfx4-"
+    elif aspnet_cookie:
+        family = "unknown-but-ASP.NET (version header suppressed)"
+    else:
+        family = "unknown"
+
+    if httpapi:
+        verdict = "SKIP-HTTPAPI"
+    elif exch:
+        verdict = "OWA"
+    elif sharepoint:
+        verdict = "SHAREPOINT"
+    elif edge:
+        verdict = "BEHIND-EDGE"
+    elif iis:
+        verdict = "IIS"
+    elif aspnet or aspnet_cookie:
+        verdict = "ASPNET-OTHER"
+    else:
+        verdict = "OTHER"
+
+    return {"server": server, "powered_by": powered, "aspnet": aspnet, "mvc": mvc,
+            "iis_token": iis, "family": family, "coverage": cov, "verdict": verdict,
+            "edge": edge, "exchange": exch, "owa_version": owa_ver,
+            "aspnet_cookie": aspnet_cookie, "sharepoint": sharepoint}
+
+
+def fingerprint(target, args):
+    """One GET to `/` -> liveness, tech stack, and which carriers are worth trying.
+
+    Why this exists: a sweep otherwise picks carriers blind. `Server` pins the IIS
+    generation (8.0 = Server 2012, 8.5 = 2012 R2, 10.0 = 2016+), and
+    `X-AspNet-Version` splits the .NET branch (2.0.50727 -> netfx-, 4.0.30319 ->
+    netfx4-). All of it comes from a request that writes nothing and runs nothing.
+
+    **Fingerprints route work; they never override a marker.** A positive stays a
+    positive no matter what the banner says. The reverse is not true: a negative on a
+    host behind a CDN, or one answering `Microsoft-HTTPAPI` with no IIS site, must not
+    be read as "patched" -- that is why those get their own verdicts rather than a
+    plain miss.
+    """
+    base = _resolve_base(target, args.connect_timeout)
+    if not base:
+        return {"host": target, "reachable": False, "verdict": "UNREACHABLE"}
+    host, port, tls, req = build_request(base, "/", None, getattr(args, "host_header", None))
+    # One shot, no retry: a fingerprint wants the headers an error page also carries.
+    # Retrying (the sweep default is 3 with backoff) tripled the cost per host on a
+    # fleet where most answers are 4xx, which is what made this mode 10 s/host against
+    # a 102 ms RTT.
+    found, status, head, body = attempt(
+        host, port, tls, req, args.timeout, args.insecure, args.verbose,
+        1, 0.0, args.connect_timeout)
+
+    c = _classify(head)
+    server = c["server"]
+    iis = c["iis_token"]
+    family = c["family"]
+    out = {"host": target, "reachable": True, "status": status, "marker": bool(found)}
+    out.update(c)
+    return out
+
+
+def run_fingerprint(args):
+    """--fingerprint, single target or a fleet. One benign request per host."""
+    hosts = [args.target] if args.target else []
+    if args.fleet:
+        with open(args.fleet) as fh:
+            hosts = [x.strip() for x in fh if x.strip() and not x.startswith("#")]
+    results = []
+    for t in hosts:
+        r = fingerprint(t, args)
+        results.append(r)
+        if not r.get("reachable"):
+            print("FP host=%s verdict=%s" % (t, r["verdict"]), flush=True)
+        else:
+            cov = r.get("coverage") or {}
+            corpus = ("HELD:" + ",".join(cov.get("held_versions", []))) if cov and cov.get("held") \
+                else (("MISSING:" + str(cov.get("netfx_build", ""))) if cov else "n/a")
+            extra = []
+            if r["exchange"]:
+                extra.append("exch=" + ",".join(r["exchange"]))
+            if r["edge"]:
+                extra.append("edge=" + ",".join(r["edge"][:2]))
+            if r["owa_version"]:
+                extra.append("owa=" + r["owa_version"])
+            if r["aspnet_cookie"]:
+                extra.append("aspnet_cookie=yes")
+            print("FP host=%s status=%s verdict=%s server=%s aspnet=%s family=%s iis=%s "
+                  "corpus=%s %s"
+                  % (t, r["status"], r["verdict"], r["server"] or "-",
+                     r["aspnet"] or "-", r["family"], r["iis_token"] or "-",
+                     corpus, " ".join(extra)), flush=True)
+        if args.delay:
+            time.sleep(args.delay)
+    if args.json:
+        print(json.dumps(results, indent=1))
+    return 0
+
+
 def run_fleet(args):
     """--fleet: threaded, paced marker check; writes a resumable TSV (host, scheme,
     status, winsxs_tail, result) and prints HIT lines (plus CHECK lines with --check)."""
@@ -3422,6 +3580,11 @@ def main():
     parser.add_argument("--decode", action="store_true", help="with --dry-run, also print the injected VB")
     parser.add_argument("--verbose", action="store_true",
                         help="print response headers and a body preview")
+    parser.add_argument("--fingerprint", action="store_true",
+                        help="ONE benign GET / per host: liveness + Server/"
+                             "X-AspNet-Version banner, and which carrier family that "
+                             "implies (netfx- vs netfx4-) with a corpus HELD/MISSING "
+                             "verdict. Works with --fleet. Sends no payload.")
     parser.add_argument("--check", action="store_true",
                         help="marker-only verdict + response attribution + corpus-coverage "
                              "annotation (one line; --json for JSON, the coverage object rides "
@@ -3678,6 +3841,8 @@ def main():
             parser.error("--selftest is an offline mode: it contacts nothing "
                          "(combine it with nothing)")
         sys.exit(run_selftest(args))
+    if args.fingerprint:
+        sys.exit(run_fingerprint(args))
     if args.fleet:
         if (args.cmd or args.exec_cmd or args.exec_split_cmd or args.patch_check or args.read
                 or args.simple or args.native or args.download or args.disclose or args.sidestep

@@ -2,6 +2,42 @@
 
 All notable changes to this project.
 
+## [0.0.16] - 2026-12-10
+
+### Added
+- **`--fingerprint`** — one benign `GET /` per host (single target or `--fleet`) that
+  reports liveness, the `Server`/`X-AspNet-Version` banner, and **which carriers are
+  worth trying**. No payload, nothing written, nothing executed.
+
+  On a 20-host segmentation of a national fleet, **19 were nginx/openresty/Apache and
+  one was IIS** — so a sweep spends carriers on the one host that can resolve them
+  instead of trying names against all 20.
+
+  Verdicts, each of which changes what happens next rather than just describing:
+
+  | verdict | meaning |
+  |---|---|
+  | `SKIP-HTTPAPI` | `Microsoft-HTTPAPI` answering: http.sys with **no IIS site bound** — no ASP.NET pipeline to reach |
+  | `OWA` | Exchange headers (`X-FEServer`, `X-OWA-Version`, …) — see `OWA-NOTES.md` for the documented negative |
+  | `BEHIND-EDGE` | CDN/proxy markers (`CF-RAY`, `X-Cache`, `Via`, Akamai/Fastly/CloudFront) — **a negative here is not a patch signal**, because we reached an edge, not the origin |
+  | `IIS` | `Server` pins the generation; `X-AspNet-Version` picks `netfx-` vs `netfx4-`; corpus `HELD`/`MISSING` reported |
+  | `ASPNET-OTHER` | ASP.NET without an IIS banner |
+  | `OTHER` | not IIS/ASP.NET — nothing to try |
+
+- **A cookie is a fingerprint too.** `Set-Cookie: ASP.NET_SessionId` / `.ASPXAUTH`
+  proves ASP.NET is running even when `X-AspNet-Version` is suppressed, which is common
+  on hardened hosts. Without it those hosts were binned as "not ASP.NET".
+
+### Notes
+- **A fingerprint routes work; it never overrides a marker.** A positive stays positive
+  whatever the banner claims (a proxied origin can advertise `nginx`). Pinned by
+  `tests/test_fingerprint.py`.
+- `_classify()` is a pure function over response headers, so every verdict is unit
+  tested without any traffic.
+- Fingerprint requests are **single-shot** (retries disabled). With the sweep default
+  of 3 retries and backoff, this mode cost ~10 s/host against a 102 ms RTT; one shot
+  took it to ~2.8 s.
+
 ## [0.0.15] - 2026-12-10
 
 ### Fixed
