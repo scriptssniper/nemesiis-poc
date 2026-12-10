@@ -3245,9 +3245,6 @@ def fingerprint(target, args):
         1, 0.0, args.connect_timeout)
 
     c = _classify(head)
-    server = c["server"]
-    iis = c["iis_token"]
-    family = c["family"]
     out = {"host": target, "reachable": True, "status": status, "marker": bool(found)}
     out.update(c)
     return out
