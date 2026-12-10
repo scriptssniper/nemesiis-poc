@@ -68,15 +68,34 @@ def test_patch_command_reads_the_35_dll_too():
     file on a host whose exposure is the 3.5 pipeline."""
     assert "v2.0.50727" in engine.PATCH_CMD
     assert "v4.0.30319" in engine.PATCH_CMD
-    assert "OSBUILD=" in engine.PATCH_CMD
+    assert "OSBUILD" in engine.PATCH_CMD
+
+
+def test_patch_command_needs_no_quoting():
+    """Quote-free on purpose. An earlier revision used single quotes and a
+    foreach(){...} block; on a live host that produced a 500 on the read-back and no
+    output. The command is embedded in the injected payload, so quoting layers
+    compose badly. Paths here have no spaces, so none is needed."""
+    assert "'" not in engine.PATCH_CMD, "single quotes in PATCH_CMD -- verify on a live host"
+    assert "{" not in engine.PATCH_CMD and "}" not in engine.PATCH_CMD
+
+
+def test_patch_command_is_not_wrapped_by_the_spawn():
+    """It carries its own parentheses, so wrapping makes cmd read them as grouping."""
+    assert "&" not in engine.PATCH_CMD
 
 
 def test_os_build_is_parsed_from_the_command_output():
-    out = ("OSBUILD=20348\n"
-           "C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\System.Web.dll=4.8.4813.0\n")
+    """OSBUILD is a bare token with the build number on the next line -- no quotes,
+    because quoting broke the command on a live host."""
+    out = ("OSBUILD\r\n20348\r\n4.8.4813.0\r\n2.0.50727.9192\r\n")
     m = engine._OSBUILD_RE.search(out)
     assert m and int(m.group(1)) == 20348
-    # the DLL path tokens must not be mistaken for versions (3 components, not 4)
     versions = engine.versions_in(out)
     assert (4, 8, 4813, 0) in versions
-    assert not any(v[:3] == (2, 0, 50727) for v in versions)
+    assert (2, 0, 50727, 9192) in versions
+
+
+def test_os_build_parser_ignores_a_bare_number_without_the_token():
+    """Otherwise a version string could be mistaken for the OS build."""
+    assert engine._OSBUILD_RE.search("4.8.4813.0\r\n") is None

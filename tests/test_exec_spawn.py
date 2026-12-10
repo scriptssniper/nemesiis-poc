@@ -25,17 +25,42 @@ def _source():
     return open(ENGINE, encoding="utf-8").read()
 
 
-def test_every_spawn_args_wraps_the_command_in_parentheses():
+def test_every_spawn_args_is_wrapped_conditionally_or_unconditionally():
+    """The redirect must cover the WHOLE command -- but unconditional wrapping is
+    not safe for a command with its own parentheses.
+
+    History, because both halves matter:
+      * Unwrapped  -> cmd binds the redirect to the last command in an `a & b & c`
+        chain and drops the rest. Produced a false "host is clean" on 2026-12-10.
+      * Wrapped unconditionally -> a command like (Get-Item X).VersionInfo gets
+        parsed by cmd as its OWN grouping, and --patch-check returned 500 with no
+        output. Also caught live.
+
+    So each site must either wrap conditionally on the presence of '&', or wrap
+    unconditionally when the command cannot contain parentheses.
+    """
     src = _source()
     sites = re.findall(r'spawn_args = (.*)', src)
     assert sites, "no spawn_args construction found -- did the code move?"
-    for s in sites:
-        assert '"/c ("' in s and ') > "' in s, (
-            "spawn_args is not parenthesised, so cmd will bind the redirect to the "
-            "last command only and drop the rest:\n    " + s
+    for site in sites:
+        conditional = '"&" in' in site
+        unconditional = '"/c ("' in site and ') > "' in site
+        assert conditional or unconditional, (
+            "spawn_args neither wraps conditionally nor unconditionally -- the "
+            "redirect will not cover the whole command:\n    " + site
         )
 
 
 def test_there_is_more_than_one_spawn_site():
     """If a refactor merges them, that is fine -- but say so and update this test."""
     assert len(re.findall(r'spawn_args = ', _source())) >= 3
+
+
+def test_patch_check_is_not_wrapped_because_it_has_its_own_parentheses():
+    """The specific regression: this command must go out unwrapped."""
+    from nemesiis import engine
+    assert "&" not in engine.PATCH_CMD, (
+        "PATCH_CMD gained an '&' -- if that is intentional, the wrap becomes "
+        "necessary and this test needs rethinking"
+    )
+    assert "(" in engine.PATCH_CMD
