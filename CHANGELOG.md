@@ -2,6 +2,20 @@
 
 All notable changes to this project.
 
+## [0.0.7] - 2026-12-10
+
+### Added
+- **`--shell`** — an interactive REPL over the exec primitive: type a command, get its
+  output, instead of a full CLI invocation per command. It is explicitly **not a
+  persistent session**: the payload injects into a compilation unit (`Shared Sub New`
+  -> `.cctor`), which runs once and never again for that path, so there is no process
+  to hold a socket and the target cannot call back. Each line therefore costs one
+  request, and the banner says so. `!` runs a local command on the operator's machine
+  (disable with `--shell-no-local`).
+- `--dry-run` inside the shell previews every line rather than aborting on the first,
+  so a command sequence can be reviewed before any of it is sent. Verified to open
+  zero sockets with a local listener.
+
 ## [0.0.6] - 2026-12-10
 
 ### Security / opsec
