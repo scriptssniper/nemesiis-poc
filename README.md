@@ -219,6 +219,73 @@ work. **Never report such a result as "not vulnerable".**
    investigating, and reducing them narrows the technique.
 6. WAF: request-path rules for the signatures above.
 
+## Open questions — help wanted
+
+These are the gaps we could not close ourselves. Each is specific enough to be
+answered with a single command or a short write-up.
+
+### 1. The Server 2012 carrier name (highest value)
+
+We hold **no `netfx-` carrier for Windows Server 2012** (`6.2.9200`), and neither
+does any public carrier listing we could find. That generation is the most
+exploitable one — `.NET 2.0/3.5` has no legacy-path-handling switch, so the
+behaviour this tool relies on is *always* on there — and it is the one our corpus
+cannot reach. On such a host a negative result is **vacuous**, not reassuring.
+
+**If you have any Server 2012 machine, this one command closes it:**
+
+```cmd
+dir /b C:\Windows\WinSxS\*aspnet_webadmin*
+```
+
+We need one (or more) `x86_netfx-aspnet_webadmin_b03f5f7f11d50a3a_6.2.9200.*_none_<hash>`
+name. **The amd64 sibling is derivable from it** — the architecture delta is
+constant (`hash(x86) - hash(amd64) = 0x47AD36D7147C2906`, verified out-of-sample
+over 20+ pairs), so a single x86 name yields both.
+
+Same applies, lower priority, to **2008** (`6.0.6002`), **2008 R2 SP1**
+(`6.1.7601`) and **2003** (`6.0.3790`).
+
+The `<hash>` is **not** derivable from the component identity — we tried
+(a grid over 71 known pairs, ~10 string constructions x 16 multipliers x 4 seeds x
+2 encodings, zero matches), and there is no public reimplementation of
+`SxsComputeHash` we could find. It has to come from a real machine's component
+store or the OS installation media. PRs adding verified names to
+[`nemesiis/data/carriers.txt`](nemesiis/data/carriers.txt) are very welcome —
+please include where each name came from.
+
+### 2. arm64 coverage
+
+We hold 3 arm64 carriers, versus 27 amd64 and 31 x86, and **have never validated
+any of them** — no arm64 host was available. Triage mode also skips arm64 by
+design, so arm64-only hosts are invisible to a `--triage` sweep. Reports either
+way are useful.
+
+### 3. A C# counterexample
+
+[`HOW-IT-WORKS §7`](HOW-IT-WORKS.md) argues C# pages cannot be hit because the only
+character that closes a C# string literal cannot exist in a Windows file name. We
+would genuinely like to be wrong about this. If you have a path that puts a
+string-closing ASCII `"` in front of the compiler — any encoding, any
+reconciliation, any IIS version — that is a finding.
+
+### 4. A primary source for the "OWA to SYSTEM" claim
+
+See [`OWA-NOTES.md`](OWA-NOTES.md). Our testing says OWA is not reachable this way
+(6 Exchange hosts across 2013/2016/2019, 6,501 requests, zero markers, and a
+measured mechanism for why). The public claim that it *is* has no primary source we
+can find. If you have one, we want to see it.
+
+### 5. Other in-box language-less pages
+
+The technique lands on `aspnet_webadmin\default.aspx` because it ships by default
+and carries no `@ Language` directive. **Are there others?** Any in-box, default
+present, VB-compiled (or language-less) page reachable over HTTP would be an
+additional landing site — and would widen the affected population without needing
+a new vulnerability.
+
+---
+
 ## Credits
 
 The vulnerability and its analysis are not our work:
