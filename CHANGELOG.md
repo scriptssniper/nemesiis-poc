@@ -2,6 +2,25 @@
 
 All notable changes to this project.
 
+## [0.0.4] - 2026-12-10
+
+### Fixed
+- **`--patch-check` under-reported on the .NET 3.5 branch.** The 3.5 fixed revision
+  is *per Windows version* (`.8990` on Server 2016/1607, `.9077` on Server 2019/1809,
+  `.9192` on Server 2022/2025 and Windows 11), but every host was scored against the
+  lowest value. So `2.0.50727.9077` on Server 2022 was reported **PATCHED** when it is
+  not — under-reporting vulnerability, the dangerous direction. The verdict now reads
+  the OS build and applies that OS's threshold, falling back to the strictest
+  (`.9192`) when the OS is unknown, and the note states which threshold was used.
+  Found by reading the per-KB fixed-build table in the MSRC advisory after an intel pass.
+- **`--patch-check` read the wrong file for 3.5.** It only read
+  `v4.0.30319\System.Web.dll`; the 3.5 fix ships in `v2.0.50727\System.Web.dll`. It
+  now reads both branches and reports the OS build.
+
+### Added
+- `tests/test_patch_verdict.py` — 21 tests pinning the per-OS thresholds and the two
+  bugs above. Test count: 361.
+
 ## [0.0.3] - 2026-12-10
 
 ### Added

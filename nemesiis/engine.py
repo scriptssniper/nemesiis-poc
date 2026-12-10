@@ -838,7 +838,20 @@ SPLIT_SEG_MAX = 240
 # 4.7.4152.0) is UNPATCHED. A branch the matrix does not list (e.g. 4.6.2) has no
 # known fixed build -> report UNKNOWN, but note it still runs the vulnerable
 # pipeline and is exploitable.
-FIXED_3_5 = (2, 0, 50727, 8990) # 3.5 branch fixes 2.0.50727.8990 / .9077 / .9192
+# The .NET 3.5 (2.0.50727.x) fixed revision is PER WINDOWS VERSION: the same build
+# is fixed on one OS and still vulnerable on another. Scoring every host against the
+# lowest value (.8990) reports PATCHED on newer OSes where the fix is .9077 or .9192
+# -- under-reporting vulnerability, which is the dangerous direction. Source: the
+# MSRC advisory's per-KB fixed-build table (mirrored at nemesiis.org).
+_35_FIX_BY_OS = {
+    14393: 8990,    # Server 2016 / Windows 10 1607
+    17763: 9077,    # Server 2019 / Windows 10 1809
+    19044: 9192, 19045: 9192,                            # Windows 10 21H2 / 22H2
+    20348: 9192, 26100: 9192, 26200: 9192,               # Server 2022 / 2025, Win11
+    26300: 9192, 28000: 9192,                            # Win11 26H2 / 26H1
+    22621: 9192, 22631: 9192,                            # Win11 22H2 / 23H2
+}
+FIXED_3_5 = (2, 0, 50727, 8990) # branch floor; the exact value depends on the OS # 3.5 branch fixes 2.0.50727.8990 / .9077 / .9192
 FIXED_4_7 = (4, 7, 4152, 0) # 4.7 / 4.7.1 / 4.7.2 branch fixed build
 FIXED_4_8 = (4, 8, 4813, 0) # 4.8 branch fixed build (KB5137287)
 FIXED_4_8_1 = (4, 8, 9366, 0) # 4.8.1 branch fixed build
@@ -849,17 +862,25 @@ FIXED_4_8_1 = (4, 8, 9366, 0) # 4.8.1 branch fixed build
 # build is 4.8.10011.x rather than 4.8.9366.0.
 FIXED_4_8_10011 = (4, 8, 10011, 0)
 _VER_RE = re.compile(r"\b(\d{1,2})\.(\d{1,6})\.(\d{1,6})\.(\d{1,6})\b")
+_OSBUILD_RE = re.compile(r"OSBUILD=(\d+)")
 
 # Reads the FileVersion of both the 64-bit and 32-bit System.Web.dll. PowerShell
 # is used because the wmic path needs a `where "name='...'"` clause that cmd.exe
 # strips of its quotes (live-tested: wmic -> "Invalid query"). No embedded ASCII
 # double quotes are used, so cmd.exe passes the argument through intact.
 PATCH_CMD = (
+    # Reads BOTH runtime branches. The 3.5 fix ships in v2.0.50727\System.Web.dll and
+    # the 4.x fix in v4.0.30319, so reading only the 4.x copy assesses the wrong file
+    # on a host whose exposure is the 3.5 pipeline. The OS build is emitted because the
+    # 3.5 fixed revision differs per Windows version (see _35_FIX_BY_OS).
     "powershell -nop -c "
-    "(Get-Item C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\System.Web.dll)"
-    ".VersionInfo.FileVersion;"
-    "(Get-Item C:\\Windows\\Microsoft.NET\\Framework\\v4.0.30319\\System.Web.dll)"
-    ".VersionInfo.FileVersion"
+    "Write-Output ('OSBUILD=' + (Get-CimInstance Win32_OperatingSystem).BuildNumber);"
+    "foreach($p in @("
+    "'C:\\Windows\\Microsoft.NET\\Framework64\\v2.0.50727\\System.Web.dll',"
+    "'C:\\Windows\\Microsoft.NET\\Framework\\v2.0.50727\\System.Web.dll',"
+    "'C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\System.Web.dll',"
+    "'C:\\Windows\\Microsoft.NET\\Framework\\v4.0.30319\\System.Web.dll'))"
+    "{ if(Test-Path $p){ Write-Output ($p + '=' + (Get-Item $p).VersionInfo.FileVersion) } }"
 )
 PATCH_OUT_DEFAULT = "C:\\Windows\\Temp\\nrs_ver.txt"
 
@@ -2315,7 +2336,7 @@ def versions_in(text):
     return sorted(out, reverse=True)
 
 
-def patch_verdict(version):
+def patch_verdict(version, os_build=None):
     """(verdict, branch, note) for a System.Web.dll FileVersion tuple, using the
     KISA/KrCERT (nttId 73307) fixed-build matrix plus the MSRC-SUG Win11-26H2 row:
       2.0.50727.x -> .NET 3.5 fixed 2.0.50727.8990 (also .9077 / .9192)
@@ -2331,9 +2352,19 @@ def patch_verdict(version):
     maj, mi, build, rev = version
     vs = "%d.%d.%d.%d" % version
     if (maj, mi, build) == FIXED_3_5[:3]:                      # 2.0.50727.x (.NET 3.5)
-        if rev >= FIXED_3_5[3]:
-            return "PATCHED", "3.5", "%s >= branch fix 2.0.50727.8990" % vs
-        return "UNPATCHED", "3.5", "%s < branch fix 2.0.50727.8990" % vs
+        need = _35_FIX_BY_OS.get(os_build)
+        if need is None:
+            # Unknown OS -> use the STRICTEST threshold, so a host is never called
+            # patched on an assumption. Say which threshold was applied.
+            need = 9192
+            why = "strictest .9192 (OS build %s not in the fixed-build table)" % (
+                os_build if os_build else "unknown")
+        else:
+            why = ".%d (OS build %d)" % (need, os_build)
+        if rev >= need:
+            return "PATCHED", "3.5", "%s >= branch fix 2.0.50727.%d %s" % (vs, need, why)
+        return ("UNPATCHED", "3.5",
+                "%s < branch fix 2.0.50727.%d %s" % (vs, need, why))
     if maj == 4 and mi == 7:                                   # 4.7 / 4.7.1 / 4.7.2
         if version >= FIXED_4_7:
             return "PATCHED", "4.7.x", "%s >= fixed 4.7.4152.0" % vs
@@ -2392,7 +2423,7 @@ def run_patch_check(args):
             print("result=NOT CONFIRMED (name/path not found)")
         if args.delay:
             time.sleep(args.delay)
-    verdict, branch, note = patch_verdict(None)
+    verdict, branch, note = patch_verdict(None, None)
     result.update({"verdict": verdict, "branch": branch, "note": note})
     print("PATCH target=%s version=None verdict=%s branch=%s note=%s"
           % (args.target, verdict, branch, note))
