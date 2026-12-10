@@ -2,7 +2,7 @@
 
 All notable changes to this project.
 
-## [Unreleased]
+## [0.0.3] - 2026-12-10
 
 ### Added
 - `--proxy HOST:PORT` — route through an HTTP proxy (`CONNECT` for https,
