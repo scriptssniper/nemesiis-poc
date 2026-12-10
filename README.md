@@ -169,8 +169,11 @@ reliable route — the folder hash is not derivable from the component identity.
 
 ## Coverage, and why a negative can be vacuous
 
-`--coverage` reports which OS generations the corpus can and cannot reach, and
-`--check` annotates the verdict when the target's own `Server:` banner identifies a
+`--coverage` reports which OS generations the corpus can and cannot reach. It
+**exits 1 while any generation is unheld** (for this corpus: always, because the
+Server 2012 token is not held), so a wrapper script should read its output rather
+than test its status. Separately, `--check` annotates the verdict when the
+target's own `Server:` banner identifies a
 generation with **no held carrier**:
 
 ```
