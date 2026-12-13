@@ -478,3 +478,24 @@ every recorded result in this repository.
 The prefix appears at ~8 sites in `engine.py`, is embedded in the injected VB, and is matched
 by every verdict regex. Freezing it keeps the golden digests meaningful. Making it a flag is
 a deliberate future change with a stated migration, not a switch to flip quietly.
+
+### `--harvest autogen` is EXPERIMENTAL and currently recovers nothing
+
+`--harvest keys` greps config files, so it can only ever see an **explicit** `<machineKey>`.
+Every host in our engagement uses `AutoGenerate`, whose keys live only in memory — which is
+why the config harvest returns nothing on them, and why this mode exists.
+
+The runtime reflection **works**, but the result is not key material:
+
+```
+System.Web.HttpRuntime.s_autogenKeys        len=1024   hex=0000…0000   <- an allocated cache
+System.Web.Configuration.MachineKeySection  no s_autogenKeys field
+```
+
+Measured 2026-12-13 on a live AutoGenerate host. So the technique reported by SOCRadar
+("reads `s_autogenKeys` and derives validation/decryption keys") **did not reproduce** here.
+The mode reports `RECOVERED | ENUMERATED | EMPTY | NO-OUTPUT` and never reports "no key" when
+it simply failed to run — that distinction is the whole point.
+
+If you can make it work, the field names and their types are the missing piece; open an issue
+with the enumeration output.

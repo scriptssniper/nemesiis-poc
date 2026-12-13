@@ -2,6 +2,35 @@
 
 All notable changes to this project.
 
+## [0.0.24] - 2026-12-13
+
+### Added
+- **`--harvest autogen` (EXPERIMENTAL)** — reads the runtime's machineKey fields by
+  reflection, because the config-file harvest is structurally blind to `AutoGenerate` keys
+  and **6 of 6 hosts in our engagement use AutoGenerate**. Mechanism taken from campaign
+  telemetry (SOCRadar, from the operator's own server).
+
+  **It does not currently recover keys, and says so.** Measured live on an AutoGenerate
+  host: `HttpRuntime.s_autogenKeys` is reachable but is a **1024-byte zero buffer** (a cache,
+  not key material), and `MachineKeySection` has no field of that name. The mode reports
+  `RECOVERED | ENUMERATED | EMPTY | NO-OUTPUT` and explicitly refuses to report "no key"
+  when it merely failed to run — the ambiguity we have paid for repeatedly.
+
+  Two implementation traps recorded in the code: the command must go through `-enc` (not
+  `-c`) because `--exec-split` wraps it as `(cmd)` and inner double quotes break cmd's parse;
+  and types must be referenced directly (`[System.Web.HttpRuntime]`) because
+  `[Type]::GetType('System.Web.HttpRuntime')` returns `$null` without an assembly-qualified
+  name — a failure that `SilentlyContinue` hid completely on the first attempt.
+- **`detection/campaign-iocs-20261213.md`** — IOCs from the social and multilingual sweeps:
+  the actor marker family (`NEMESIIS-END`, `__NEMESIIS_DONE__`, `NMS-<12hex>`, …), `.q7x`
+  extension shells, the `FmMod` IIS HttpModule, `svc_iis<6hex>`/`Sv!c2026<hex>` accounts,
+  TDGate/FinalNimAgent, and the campaign's own network infrastructure.
+
+### Noted from intel (not code)
+- A **process-less exploit variant** is in the wild (F6, two Russian victims): the payload
+  only echoes the app-pool identity, so there is no `vbc.exe`/`w3wp` child to detect — the
+  processes-based guidance everyone is publishing is blind to it.
+
 ## [0.0.23] - 2026-12-13
 
 ### Fixed — four wrong verdicts, found by an external-style review of the verdict layer
