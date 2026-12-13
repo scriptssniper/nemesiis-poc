@@ -3964,6 +3964,14 @@ def main():
             parser.error("--selftest is an offline mode: it contacts nothing "
                          "(combine it with nothing)")
         sys.exit(run_selftest(args))
+    # The default marker collides with an ACTIVE campaign's IOC (see README
+    # "Marker collision"). Warn once per live run, so nobody leaves
+    # campaign-identical artifacts on a client host by default.
+    if not args.dry_run and not getattr(args, "tag", None) and not args.fingerprint:
+        print("note: default marker NEMESIIS-RCE:<hostname> is the SAME shape an active "
+              "campaign writes (two vendors + a victim artifact). On client hosts, set "
+              "--tag <something-unique> so your probes cannot be mistaken for an "
+              "intrusion - or for someone else's.", file=sys.stderr)
     if args.fingerprint:
         sys.exit(run_fingerprint(args))
     if args.fleet:

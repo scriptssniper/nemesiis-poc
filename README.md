@@ -439,3 +439,42 @@ that compares against an independent implementation when one is supplied via
 - `--fleet` operates on a host list and sends marker probes at a paced rate; it is
   built for wide internal sweeps and is easy to point at infrastructure you do not
   own. Read the flag help before using it.
+
+---
+
+## Marker collision — read this before scanning a client host
+
+The default marker is:
+
+```
+NEMESIIS-RCE:<hostname>
+```
+
+**An active campaign writes the same thing.** Not similar — the same:
+
+- **SOCRadar**, reading the operator's own logs: *"The injected code printed a NEMESIIS-RCE
+  marker with the server's hostname."*
+- **eSentire**: the same shape, `cmd /c echo NEMESIIS-RCE:<token>-<HOST>$&whoami`.
+- A named victim (`MINTSRV-33`) carries `NEMESIIS-RCE:MINTSRV-33` in its own artifacts.
+
+So a defender hunting `NEMESIIS-RCE:` will match **your test traffic as a compromise**, and
+if the host was genuinely hit, your probe is indistinguishable from the real thing in their
+logs. This tool prints a warning on every live run that uses the default.
+
+### What to do
+
+```bash
+# on client infrastructure, always disambiguate:
+python3 -m nemesiis --target https://host --check --tag <unique-token>
+```
+
+`--tag` replaces the hostname half of the marker, so your artifact no longer matches the
+campaign's `<hostname>` form. It does not change the `NEMESIIS-RCE:` prefix, which is fixed in
+the payload and pinned by the frozen request digests — changing the prefix would invalidate
+every recorded result in this repository.
+
+### Why the prefix is not configurable (yet)
+
+The prefix appears at ~8 sites in `engine.py`, is embedded in the injected VB, and is matched
+by every verdict regex. Freezing it keeps the golden digests meaningful. Making it a flag is
+a deliberate future change with a stated migration, not a switch to flip quietly.

@@ -2,6 +2,27 @@
 
 All notable changes to this project.
 
+## [0.0.22] - 2026-12-13
+
+### Added
+- **Warning on live runs that use the default marker.** Two vendors and a named victim confirm
+  the campaign writes `NEMESIIS-RCE:<hostname>` — the exact shape this tool writes by default.
+  A defender hunting that string will match our test traffic as a compromise, and where a host
+  was genuinely hit our probe is indistinguishable from the intrusion in their logs.
+
+  Every live (non-`--dry-run`) run now prints, once, the collision and the remedy
+  (`--tag <unique>`). `--dry-run` stays silent.
+- **README: "Marker collision"** — the evidence, the remedy, and why the prefix is not
+  configurable: it appears at ~8 sites, is embedded in the injected VB, and is matched by
+  every verdict regex, so changing it would invalidate all frozen request digests. `--tag`
+  already changes the hostname half, which is the part that collides.
+
+### Intel context
+See `INTEL-SOCIAL-DELTA-20261213.md`: Unit 42 named the ransomware family (**Sorry**), the
+ITW tooling hashes include **the exact PrintSpoofer binary we attempted** (`8524fbc0…`), and
+Microsoft formally describes ARTEX as an *agentic offensive framework* — upgrading our earlier
+correction from GreyNoise-only to a Microsoft primary.
+
 ## [0.0.21] - 2026-12-13
 
 ### Correction to v0.0.19 — an overclaim we published
