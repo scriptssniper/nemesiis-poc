@@ -1,15 +1,18 @@
-"""The request path cannot fit a stock 260-char URL limit -- measured, not assumed.
+r"""OUR delivery shape exceeds the stock 260-char URL limit -- nothing more than that.
 
 Measured 2026-12-10 against a live IIS/8.5 host: 250-char path -> 404, 260 -> 400.
-Our shortest request is ~597 chars; the most aggressive minimisation we could build
-(no MachineName, no marker split, no #If guard) is 418.
+Our shortest request is ~597 chars and the most aggressive minimisation we could build
+is ~418, so our shape cannot be delivered there.
 
-The cost driver is percent-encoding: a ~100-char VB program expands to ~312 chars in
-the URL because spaces, quotes and the U+2028 separator all encode to 3+ characters.
+CORRECTION 2026-12-13: v0.0.19 concluded from this that the *technique* was structurally
+impossible against such hosts. That was wrong. Searchlight's writeup (public) documents
+that the 260 check runs against the normalised Request.Path, and that a path-info tail of
+the form ``/?\..\..\..`` collapses Request.Path to ``/`` -- letting an arbitrarily long
+request pass, "regardless of length limitations".
 
-This test pins the finding. If someone later shortens the delivery enough to fit, this
-fails -- and that is the signal to update the claim rather than quietly leave a stale
-"impossible" in the docs.
+So the honest claim is narrower: *our implementation* does not fit. The bypass exists and
+is unimplemented. This test pins only the measured length fact, so it will fail if we ever
+shorten delivery -- and it must not be read as evidence that those hosts are untestable.
 """
 import os
 import sys
@@ -31,12 +34,13 @@ def _len(body, dots=4):
     return len(engine.path_universal(CARRIER, body, "UniqXy", dots=dots))
 
 
-def test_minimal_request_still_exceeds_the_stock_url_limit():
+def test_our_shape_exceeds_the_stock_url_limit():
+    """The measured fact. NOT a claim that the host is untestable -- see the docstring."""
     n = _len(MINIMAL)
     assert n > 260, (
-        "the minimal request now fits 260 chars (%d) -- if delivery really was "
-        "shortened, update CHANGELOG/carriers docs rather than leaving the claim "
-        "stale" % n)
+        "our minimal request now fits 260 chars (%d) -- if delivery really was "
+        "shortened, update the CHANGELOG and this docstring rather than leaving a "
+        "stale claim about the limit" % n)
 
 
 def test_current_payload_is_larger_than_the_minimum():

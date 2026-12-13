@@ -2,6 +2,37 @@
 
 All notable changes to this project.
 
+## [0.0.21] - 2026-12-13
+
+### Correction to v0.0.19 — an overclaim we published
+v0.0.19 said the technique **"cannot be delivered to a host with the stock 260-char URL
+limit"** and pinned that in `tests/test_path_budget.py`. **That is wrong.**
+
+Searchlight's technical writeup (public) documents the 260 check running against the
+**normalised `Request.Path`**, and that a path-info tail — `/?\..\..\..` — collapses
+`Request.Path` to `/`, so an arbitrarily long request passes: *"allows us to request and
+execute any `aspx` file on disk, **regardless of length limitations**."*
+
+What we actually established was narrower, and remains true: **our** delivery shape
+(597 chars, no path-info tail) does not fit, and the host we measured does refuse it.
+
+- The claim is narrowed in the test and its docstring: it now asserts only the measured
+  length fact, and explicitly warns that this is not evidence a host is untestable.
+- The `PATH-REJECTED` / `NOT TESTED` verdict text was already accurate ("host refuses the
+  request shape") and is unchanged. It never said "impossible".
+
+**Implementing that bypass is now the highest-value capability gap**: it is the concrete
+route to testing hosts that currently return `PATH-REJECTED`.
+
+### Intel context (2026-12-13)
+- KEV now marks CVE-2026-142748 `knownRansomwareCampaignUse: **Known**` (was `Unknown`);
+  both KEV due dates have passed.
+- **New: CVE-2026-105519**, IIS path-equivalence RCE (CWE-41, 8.1), out-of-band 2026-12-10,
+  KEV due **2026-12-13**. MSRC lists fixes for 2016/2019/2022/2025 — **none for 2012 R2**.
+- Huntress reports ransomware **specifically on Server 2012 R2** hosts after exploitation,
+  `.sorry` extension, and that hosts had been isolated, returned to service, then hit.
+- Exploitation: 3,395 servers / 3,066 orgs, rate down from ~145/h to ~3/h.
+
 ## [0.0.20] - 2026-12-10
 
 ### Fixed
