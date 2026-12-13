@@ -4,7 +4,7 @@ Background
 ----------
 We reviewed 110 repositories implementing this CVE. Six ship a concrete list of
 WinSxS carrier names; the largest is AabyssZG's winsxs.txt with 51 names. Our
-corpus holds 61 and is a strict superset of every list that contains any names.
+corpus holds 65 and is a strict superset of every list that contains any names.
 
 That claim is about a published artefact, so it should not depend on someone
 remembering to check it. This test pins the 51 community names and asserts each is

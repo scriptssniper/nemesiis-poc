@@ -2,6 +2,52 @@
 
 All notable changes to this project.
 
+## [0.0.23] - 2026-12-13
+
+### Fixed — four wrong verdicts, found by an external-style review of the verdict layer
+
+No test referenced `run_check`, `check_verdict`, the fleet worker, `--simple` or
+`--sidestep`. Six defects lived in that gap; these are the ones that produced a **wrong
+answer** rather than a missing feature.
+
+- **`--simple` could never report a hit.** It emitted `NEMESIIS-RCE` with no colon, while the
+  detector requires `NEMESIIS-RCE:<token>` — so a genuinely exploited `--simple` target was
+  reported clean. Introduced by v0.0.14, which tightened the detector but not this builder.
+  It now writes marker + hostname by **concatenation**, so the injected *text* still carries
+  `NEMESIIS-RCE:"` and cannot re-open the reflection false positive.
+- **`--fleet` still used the loose `NEMESIIS-RCE:?` regex.** The v0.0.14 fix reached
+  `attempt()` but not the fleet worker, where any echoed literal became a `MARKER:` hit and
+  wrote a cached profile entry. Both paths now share the strict form.
+- **`--sidestep` reported VULNERABLE on any non-empty 2xx.** Its payload deliberately emits no
+  marker, so nothing distinguished execution from a served page — every patched host, every
+  `debug="true"` host and any resolving page was a "hit". It now requires a marker and
+  otherwise says `INCONCLUSIVE`.
+- **A shape-rejected host had its 400s cached per carrier.** The control block sat inside the
+  depth loop, so its `break` exited only that loop and all ~62 carriers were recorded as
+  `400@N` — guaranteeing false negatives later, even after delivery is fixed. The block now
+  breaks the **carrier** loop, and `record_miss` is skipped when the shape was refused.
+
+### Fixed — documentation that disagreed with the code
+`README`/`CARRIER-DERIVATION` claimed 61 carriers (now 65), 241 digests (now 245), 340 tests
+(now 412), 27 amd64 / 50 netfx4 / 11 netfx- (now 31 / 53 / 12), and "misses 11 of our 61"
+(now 12 of 65). `test_carriers.py` already pinned the correct numbers, so the docs were the
+outlier.
+
+### Added
+- `tests/test_verdict_integrity.py` — six assertions on the verdict layer, including that the
+  `--simple` payload text cannot match the detector and that the shape break is at
+  carrier-loop indent.
+
+### Known, not yet fixed (from the same review)
+- The negative cache is keyed on `(scheme, vhost)` + depth only — **not** on pad/encodings/
+  base-path — so a miss recorded under one delivery shape suppresses a different one.
+- `--patch-check` never passes the OS build into `patch_verdict`, so the per-OS 3.5 thresholds
+  are dead at runtime and a correctly-patched 2016/2019 host can read UNPATCHED.
+- `versions_in` collapses four DLLs to the max, so a patched 4.8 masks an unpatched 3.5.
+- A 500 (page compiled, code threw) maps to `NOT VULNERABLE`; a header-stripped host gets no
+  CORPUS-GAP caveat; `--max-names` labels PARTIAL in `--fleet` only; `--uniq-len` is inert;
+  `HARVEST_RE` lacks arm64.
+
 ## [0.0.22] - 2026-12-13
 
 ### Added

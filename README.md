@@ -107,7 +107,7 @@ be sent before sending it. It is enforced at a single send chokepoint precisely
 because per-mode checks get forgotten, and it names the proxy when one is configured.
 
 **`--selftest` verifies the installation** without contacting anything: the data file
-parses and 241 frozen request digests still match. Useful after `pip install`, and it
+parses and 245 frozen request digests still match. Useful after `pip install`, and it
 catches a corpus edited in a way that changed the exploit bytes.
 
 > ⚠️ Post-exploitation flags (`--harvest`) read configuration and secret-class
@@ -226,7 +226,7 @@ work. **Never report such a result as "not vulnerable".**
 A detection pack lives in [`detection/`](detection/) — Sigma rule, IIS log
 signatures, and the carrier pattern. Two findings worth knowing before you deploy it:
 
-- **The published carrier pattern misses 11 of our 61 carriers**, and every miss is in
+- **The published carrier pattern misses 12 of our 65 carriers**, and every miss is in
   the `netfx-` (ASP.NET 2.0/3.5) family — the highest-risk lineage. One character
   (`netfx4?` rather than `netfx4-`) fixes it. Measured, not asserted.
 - **The audit-based rule needs a SACL**, or it never fires and fails *silently* —
@@ -302,7 +302,7 @@ please include where each name came from.
 
 ### 2. arm64 coverage
 
-We hold 3 arm64 carriers, versus 27 amd64 and 31 x86, and **have never validated
+We hold 3 arm64 carriers, versus 31 amd64 and 31 x86, and **have never validated
 any of them** — no arm64 host was available. Triage mode also skips arm64 by
 design, so arm64-only hosts are invisible to a `--triage` sweep. Reports either
 way are useful.
@@ -402,7 +402,7 @@ NemesIIS. One page each, plus Sigma, log signatures and false-positive fixtures.
 
 Two findings worth knowing before deploying any of it:
 
-- **The published carrier pattern misses 11 of our 61 carriers**, and every miss is in
+- **The published carrier pattern misses 12 of our 65 carriers**, and every miss is in
   the `netfx-` (ASP.NET 2.0/3.5) family — the highest-risk lineage. One character
   (`netfx4?` rather than `netfx4-`) fixes it. Measured, not asserted.
 - **The audit-based 4663 rule needs a SACL**, or it never fires and fails *silently* —
@@ -412,7 +412,7 @@ Two findings worth knowing before deploying any of it:
 ## Testing
 
 ```bash
-python -m pytest tests/ -q          # 340 tests, no external dependencies
+python -m pytest tests/ -q          # 412 tests, no external dependencies
 nemesiis --selftest                 # the same guarantee, at runtime
 ```
 

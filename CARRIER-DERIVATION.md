@@ -163,7 +163,7 @@ it *is* now reachable by arithmetic from names we can get more easily.
 
 ## Credits and provenance
 
-The additivity and arch-delta properties were observed here, from a 61-name corpus
+The additivity and arch-delta properties were observed here, from a 65-name corpus
 assembled by harvesting real machines and taking public listings. The community analysis
 that concluded "not derivable" is not wrong — it tested the base hash, not the deltas.
 Both statements are true and they are about different things.
