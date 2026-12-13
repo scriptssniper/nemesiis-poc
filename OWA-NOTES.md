@@ -157,3 +157,37 @@ the *length* gate — not the *collapse* gate.
 
 The 400 on `..` is itself a useful signal: a host that rejects canonicalisation escapes is
 running modern path handling, which is a cheap way to predict that `...` will not collapse.
+
+## 2026-12-13 — ecosystem survey: does any public PoC have working OWA?
+
+Six implementations reviewed (AabyssZG, cleverg0d, Cobrastrike62, DesireSec, Rex50527,
+dr34mhacks, plus our own). **None demonstrates an OWA result.** What they have is
+*targeting*, not a bypass:
+
+| project | what it actually offers |
+|---|---|
+| **AabyssZG** | `--base-path PATH` — *"application virtual directory, default `/`. Required for sub-applications (e.g. OWA's `/owa/auth`)"*; example uses `192.0.2.10` (a documentation address) |
+| **cleverg0d** | accepts an app path (`/owa/`, `/Citrix/StoreWeb/`, `/RDWeb/`); traversal starts from it |
+| **Cobrastrike62** | same `--base-path` wording |
+| **a gist (portbuster1337)** | "OWA auth-folder bypass": compile under `/owa`, request under `/owa/auth` — an **authorization** bypass (the auth folder is normally anonymous), not a legacy-path bypass |
+| **ours** | `--webroot-preset owa` — same idea, webroot-length adjustment |
+
+Crucially, **AabyssZG documents our precondition in their own README**: target conditions
+are *"IIS + ASP.NET Framework 4.x; **`targetFramework < 4.6.2`**; unpatched; webroot on
+C:; request reaches the compile stage."* Modern Exchange sets 4.8, so reaching `/owa/auth`
+does not help — the collapse switch is off whatever the path prefix is.
+
+### Two data points that stop us over-claiming
+
+1. **Unit42 (12 Dec update):** *"We observed CVE-2026-142748 exploited by an attacker to
+   deploy ransomware to a vulnerable Exchange server. The `.sorry` file extension and the
+   ransom note match the Sorry ransomware family."* — A real Exchange server was
+   compromised in the wild. The vector (which vdir, what `targetFramework`) is not stated.
+2. **BleepingComputer** repeats that the discoverer demonstrated code execution against five
+   IIS-hosted environments **including OWA**. We found no primary artifact for this in the
+   published writeup (which mentions Exchange only as framing).
+
+**Therefore the claim must stay scoped:** *on the six Exchange front-ends we tested, across
+the vdirs we tested, legacy path handling measured OFF.* It is **not** "Exchange is immune".
+A host running a vulnerable `.NET` app anywhere on the server — including a non-Exchange vdir
+or an older Exchange build — is a different question, and Unit42 shows one was hit.
