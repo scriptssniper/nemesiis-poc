@@ -122,3 +122,38 @@ deployment we tested, the `...` normalisation this technique requires is switche
 off, and OWA's pages have no VB injection target.** That is a real, if negative,
 result — and it is more than the public record currently offers in either
 direction.
+
+---
+
+## 2026-12-13 — traversal-variant test (why OWA cannot work, not "we failed")
+
+The discoverer's writeup now explains the precondition in their own words: *"If the
+configuration targets a framework version less than `4.6.2`, the legacy handling will be
+used … a majority of applications either don't specify the `targetFramework` or keep it less
+than 4.6.2."* Exchange sets 4.8.
+
+We tested the traversal primitive itself, with a control, at the same depth (8) and carrier
+family:
+
+| traversal | known-vulnerable IIS 8.5 (legacy ON) | Exchange IIS 10.0 (legacy OFF) |
+|---|---|---|
+| `...` (triple dot) | **200 + marker** | `404` |
+| `..` (double dot) | `400` | `400` |
+| `%2e%2e` (encoded) | `400` | `400` |
+| `\..` (backslash) | — | `400` |
+
+Read it as two code paths:
+
+- **Legacy ON:** the `...` → `..` collapse happens, the traversal reaches WinSxS, and the
+  page compiles — the marker is produced. A plain `..` is rejected (400) because
+  canonicalisation catches the escape.
+- **Legacy OFF (Exchange):** `...` is treated **literally**, so the file is not found → `404`.
+  There is no collapse to abuse. `..` and its encodings are still rejected (400).
+
+So the failure on OWA is **structural, not implementation**: the exploit requires a legacy
+path-handling behaviour that this application class turns off. No encoding of the traversal
+and no length bypass changes that, because the bypass we now know about (`/?\..\..`) solves
+the *length* gate — not the *collapse* gate.
+
+The 400 on `..` is itself a useful signal: a host that rejects canonicalisation escapes is
+running modern path handling, which is a cheap way to predict that `...` will not collapse.
